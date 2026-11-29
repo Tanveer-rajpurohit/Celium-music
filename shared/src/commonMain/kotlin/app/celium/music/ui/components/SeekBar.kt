@@ -32,7 +32,14 @@ import app.celium.music.ui.theme.Space
  * dragging. Screen readers can set the position directly.
  */
 @Composable
-fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun SeekBar(
+    positionMs: Long,
+    durationMs: Long,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    fill: androidx.compose.ui.graphics.Color = CeliumColors.TextPrimary,
+    track: androidx.compose.ui.graphics.Color = CeliumColors.Placeholder,
+) {
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var width by remember { mutableStateOf(1f) }
     val playing = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
@@ -58,8 +65,8 @@ fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, modifier
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.fillMaxWidth().height(if (dragFraction != null) Space.s else Space.xs).clip(RoundedCornerShape(Space.xs)).background(CeliumColors.Placeholder)) {
-            Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(CeliumColors.TextPrimary))
+        Box(Modifier.fillMaxWidth().height(if (dragFraction != null) Space.s else Space.xs).clip(RoundedCornerShape(Space.xs)).background(track)) {
+            Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(fill))
         }
     }
 }

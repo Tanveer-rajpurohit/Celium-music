@@ -110,6 +110,15 @@ class PlaybackController(
         startCurrent()
     }
 
+    /** Play [songs] in shuffle mode (random start, shuffle switched on). */
+    fun playShuffled(songs: List<MusicItem.Song>, origin: QueueOrigin = QueueOrigin.Album) {
+        if (songs.isEmpty()) return
+        radioJob?.cancel()
+        val start = kotlin.random.Random.nextInt(songs.size)
+        session.update { it.copy(queue = it.queue.start(songs, start, origin).setShuffle(true)) }
+        startCurrent()
+    }
+
     fun playNext(song: MusicItem.Song) {
         val wasEmpty = queue.isEmpty
         session.update { it.copy(queue = it.queue.playNext(song)) }

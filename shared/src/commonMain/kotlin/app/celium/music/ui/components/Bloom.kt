@@ -50,8 +50,9 @@ fun bloomColors(seed: String): List<Color> = FALLBACK[(seed.hashCode() and 0x7ff
  * matching gradient. Gives every card the colours of its own music.
  */
 @Composable
-fun ArtBloom(url: String?, seed: String, modifier: Modifier = Modifier, blur: Dp = 48.dp) {
-    val colors = bloomColors(seed)
+fun ArtBloom(url: String?, seed: String, modifier: Modifier = Modifier, blur: Dp = 48.dp, colors: List<Color>? = null) {
+    val artColors = colors ?: app.celium.music.ui.color.rememberArtColors(url)?.list
+    val colors = artColors ?: bloomColors(seed)
     Box(modifier.background(Brush.linearGradient(colors))) {
         if (url != null) AsyncImage(
             model = Thumbnails.sized(url, 120),
@@ -75,9 +76,10 @@ fun GlowCard(
     description: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val glow = app.celium.music.ui.color.rememberArtColors(url)?.primary ?: bloomColors(seed)[1]
     Box(
         modifier
-            .shadow(18.dp, shape, ambientColor = bloomColors(seed)[1], spotColor = bloomColors(seed)[1])
+            .shadow(18.dp, shape, ambientColor = glow, spotColor = glow)
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .then(if (description != null) Modifier.semantics(mergeDescendants = true) { contentDescription = description } else Modifier),

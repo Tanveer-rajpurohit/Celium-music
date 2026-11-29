@@ -117,6 +117,7 @@ private fun AppContent(container: AppContainer) {
     }
     val longPress: (MusicItem) -> Unit = { if (it is MusicItem.Song) actionsFor = it }
     val play: (List<MusicItem.Song>, Int) -> Unit = { songs, start -> container.playback.playAll(songs, start) }
+    val shuffle: (List<MusicItem.Song>) -> Unit = { songs -> container.playback.playShuffled(songs) }
     fun newPlaylist(thenAdd: MusicItem.Song? = null) {
         prompt = Prompt("New playlist", "", "Create") { name ->
             uiScope.launch {
@@ -198,6 +199,7 @@ private fun AppContent(container: AppContainer) {
                 onSwipePlayNext = swipePlayNext,
                 onUnlike = { s -> uiScope.launch { library.setLiked(s, false) }; showToast("Removed from Liked") { uiScope.launch { library.setLiked(s, true) } } },
                 onClearHistory = { uiScope.launch { library.clearHistory() }; showToast("History cleared") },
+                onShuffle = shuffle,
             )
             is Route.LocalPlaylist -> PlaylistScreen(
                 library, route.id, content,
@@ -211,6 +213,7 @@ private fun AppContent(container: AppContainer) {
                 },
                 onLongPress = longPress,
                 onSwipePlayNext = swipePlayNext,
+                onShuffle = shuffle,
             )
             Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) })
             Route.Queue -> QueueScreen(container.playback, onBack = { stack.removeLast() }, contentPadding = content, onRemoved = { msg, undo -> showToast(msg, undo) })
@@ -219,6 +222,7 @@ private fun AppContent(container: AppContainer) {
                 viewModel(key = route.ref.toString()) { BrowseViewModel(container.guestBrowse, route.ref, route.title) },
                 onItem = ::open, onPlayAll = play, onBack = { stack.removeLast() },
                 contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
+                onShuffle = shuffle,
             )
         }
         }

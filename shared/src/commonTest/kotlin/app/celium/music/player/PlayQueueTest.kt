@@ -62,6 +62,15 @@ class PlayQueueTest {
         assertEquals(big.ids(), sh.setShuffle(false).ids())
     }
 
+    @Test fun shuffledRepeatAllReshufflesAtEnd() {
+        val q = PlayQueue().start((1..10).map { s("$it") }).setShuffle(true, Random(1)).withRepeat(RepeatMode.All)
+        val atEnd = q.copy(index = q.entries.lastIndex)
+        val again = atEnd.next(userAction = false, random = Random(7))!!
+        assertEquals(0, again.index)
+        assertEquals(q.ids().toSet(), again.ids().toSet())
+        kotlin.test.assertNotEquals(atEnd.current?.id, again.current?.id, "doesn't replay the last song first")
+    }
+
     @Test fun previousAtStart() {
         assertNull(abc.previous())
         assertEquals("c", abc.withRepeat(RepeatMode.All).previous()?.current?.song?.videoId)

@@ -53,6 +53,7 @@ fun LibraryScreen(
     onUnlike: (MusicItem.Song) -> Unit,
     onClearHistory: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onShuffle: (List<MusicItem.Song>) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
     val playlists by library.playlists.collectAsState(emptyList())
@@ -95,7 +96,7 @@ fun LibraryScreen(
             LibraryTab.Liked -> {
                 if (liked.isEmpty()) item { Empty("Songs you like show up here. Long-press a song or tap Like in the player.") }
                 else item { Row(Modifier.padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    ActionButton("Play") { onPlay(liked, 0) }; ActionButton("Shuffle") { onPlay(liked.shuffled(), 0) }
+                    ActionButton("Play") { onPlay(liked, 0) }; ActionButton("Shuffle") { onShuffle(liked) }
                 } }
                 items(liked, key = { "l" + it.videoId }) { s ->
                     Row(Modifier.padding(horizontal = Space.m)) {

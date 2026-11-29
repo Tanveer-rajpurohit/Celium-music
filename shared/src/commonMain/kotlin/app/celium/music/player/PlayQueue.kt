@@ -76,12 +76,21 @@ data class PlayQueue(
     fun jumpTo(id: Long): PlayQueue = entries.indexOfFirst { it.id == id }.let { if (it < 0) this else copy(index = it) }
 
     /** Next entry for "song ended" (respects repeat one) or for the Next button ([userAction] skips repeat one). */
-    fun next(userAction: Boolean): PlayQueue? = when {
+    fun next(userAction: Boolean, random: Random = Random.Default): PlayQueue? = when {
         isEmpty -> null
         repeat == RepeatMode.One && !userAction -> this
         index + 1 < entries.size -> copy(index = index + 1)
+        repeat == RepeatMode.All && shuffled -> reshuffled(random)
         repeat == RepeatMode.All -> copy(index = 0)
         else -> null
+    }
+
+    /** End of a shuffled repeat-all queue: a fresh random order, not starting with the song just played. */
+    private fun reshuffled(random: Random): PlayQueue {
+        val last = current
+        var order = entries.shuffled(random)
+        if (order.size > 1 && order.first().id == last?.id) order = order.drop(1) + order.first()
+        return copy(entries = order, index = 0, unshuffled = unshuffled ?: entries)
     }
 
     fun previous(): PlayQueue? = if (index > 0) copy(index = index - 1) else if (repeat == RepeatMode.All && entries.isNotEmpty()) copy(index = entries.lastIndex) else null

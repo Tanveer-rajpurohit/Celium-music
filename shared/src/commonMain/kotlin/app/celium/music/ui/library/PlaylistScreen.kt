@@ -35,6 +35,7 @@ fun PlaylistScreen(
     onRemoveTrack: (List<MusicItem.Song>, Int) -> Unit,
     onLongPress: (MusicItem) -> Unit,
     onSwipePlayNext: (MusicItem) -> Unit,
+    onShuffle: (List<MusicItem.Song>) -> Unit = {},
 ) {
     val title by library.playlistTitle(playlistId).collectAsState(null)
     val tracks by library.tracks(playlistId).collectAsState(emptyList())
@@ -43,7 +44,7 @@ fun PlaylistScreen(
         item { BasicText(title ?: "", Modifier.padding(horizontal = Space.m).semantics { heading() }, style = CeliumType.Title) }
         item {
             Row(Modifier.padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                if (tracks.isNotEmpty()) { ActionButton("Play") { onPlay(tracks, 0) }; ActionButton("Shuffle") { onPlay(tracks.shuffled(), 0) } }
+                if (tracks.isNotEmpty()) { ActionButton("Play") { onPlay(tracks, 0) }; ActionButton("Shuffle") { onShuffle(tracks) } }
                 ActionButton("Rename") { onRename(title ?: "") }
                 ActionButton("Delete", onClick = onDelete)
             }

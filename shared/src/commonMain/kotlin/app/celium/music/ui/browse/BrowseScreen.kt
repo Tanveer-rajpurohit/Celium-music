@@ -73,6 +73,7 @@ fun BrowseScreen(
     contentPadding: PaddingValues,
     onLongPress: ((MusicItem) -> Unit)? = null,
     onSwipePlayNext: ((MusicItem) -> Unit)? = null,
+    onShuffle: (List<MusicItem.Song>) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val page = state.page
@@ -87,7 +88,7 @@ fun BrowseScreen(
                     page?.subtitle?.let { BasicText(it, style = CeliumType.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     if (songs.isNotEmpty()) Row(Modifier.padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                         ActionButton("Play") { onPlayAll(songs, 0) }
-                        ActionButton("Shuffle") { onPlayAll(songs.shuffled(), 0) }
+                        ActionButton("Shuffle") { onShuffle(songs) }
                     }
                 }
             }
