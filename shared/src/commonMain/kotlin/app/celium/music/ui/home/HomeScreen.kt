@@ -158,9 +158,8 @@ private fun QuickPicks(shelf: FeedShelf, onItem: (MusicItem) -> Unit, onLongPres
         items(shelf.items.chunked(4)) { column ->
             Column(Modifier.width(Size.cardWide), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 column.forEach { item ->
-                    SwipeRow(onSwipeRight = if (item is MusicItem.Song) onSwipe?.let { { it(item) } } else null) {
-                        PillSurface(Modifier.fillMaxWidth().height(Size.pill)) { PillRow(item, onItem, onLongPress) }
-                    }
+                    // No swipe here: this shelf scrolls sideways. Long-press offers Play next.
+                    PillSurface(Modifier.fillMaxWidth().height(Size.pill)) { PillRow(item, onItem, onLongPress) }
                 }
             }
         }

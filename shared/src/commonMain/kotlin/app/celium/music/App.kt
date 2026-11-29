@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.celium.music.sources.ytmusic.BrowseRef
@@ -138,7 +140,7 @@ private fun AppContent(container: AppContainer) {
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val route = stack.last()
     val fullScreen = route == Route.Player || route == Route.Languages
-    val bottomPad = Size.tabBar + (if (nowPlaying != null) Size.nowPlayingBar + Space.s else Space.xs) + Space.l
+    val bottomPad = Size.tabBar + Space.m + (if (nowPlaying != null) Size.nowPlayingBar + Space.s else 0.dp)
     val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
 
     fun open(item: MusicItem) = when (item) {
@@ -150,10 +152,20 @@ private fun AppContent(container: AppContainer) {
     }
 
     val backdrop = rememberLayerBackdrop()
+    // Hide the tabs while scrolling down (focus on content + mini player), show on scroll up.
+    var tabsVisible by remember { mutableStateOf(true) }
+    val scrollWatcher = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (available.y < -8f) tabsVisible = false else if (available.y > 8f) tabsVisible = true
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
     Box(Modifier.fillMaxSize().background(CeliumColors.Background)) {
         BackHandler(enabled = stack.size > 1 || tab != Tab.Home) { if (stack.size > 1) stack.removeLast() else tab = Tab.Home }
         // Screen content is the backdrop the floating glass controls refract.
-        Box(Modifier.fillMaxSize().background(CeliumColors.Background).layerBackdrop(backdrop)) {
+        Box(Modifier.fillMaxSize().background(CeliumColors.Background).layerBackdrop(backdrop).nestedScroll(scrollWatcher)) {
         when (route) {
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
@@ -224,7 +236,13 @@ private fun AppContent(container: AppContainer) {
                     onNext = container.playback::next,
                 )
             }
-            TabBar(tab, onSelect = { t -> if (t == tab) stacks.getValue(t).let { s -> while (s.size > 1) s.removeLast() } else tab = t })
+            androidx.compose.animation.AnimatedVisibility(
+                visible = tabsVisible || nowPlaying == null,
+                enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+            ) {
+                TabBar(tab, onSelect = { t -> tabsVisible = true; if (t == tab) stacks.getValue(t).let { s -> while (s.size > 1) s.removeLast() } else tab = t })
+            }
         } }
 
         actionsFor?.let { song ->
