@@ -9,6 +9,22 @@ Newest session first. Each entry: what changed, what's verified, what's next, bl
 
 ---
 
+## 2026-11-29: Session 2 (continued: Diagnostics + phone APK)
+**Done**
+- `StreamResolver` (sources/ytmusic): tries `ClientConfig.GUEST_STREAM_CLIENTS` in order with the guest visitorData. Picks the highest-bitrate original audio (Opus wins ties). Probes the first 512 KB plus a late range at 1.1 MB (catches preview-only streams). Rotates the guest session once on a bot check. Reports every attempt. 11 tests, including one checking that no player body contains `onBehalfOfUser`.
+- `AudioPlayer` interface: `ExoAudioPlayer` (Media3) on Android. Desktop is a stub until F018 (VLC).
+- Debug-only **Diagnostics** screen (Home > Diagnostics): guest session, playback test on 3 songs with per-client results, live player state, network log with header names only.
+- First theme tokens in `ui/theme/Tokens.kt` (colours, 4/8 spacing, 34/22/17/15/12 type).
+- Bugs found through the screen and fixed: "The page needs to be reloaded" was read as an age gate ("p-age"), and probe failures showed as `-1` instead of the reason.
+
+**Findings from the cloud box (desktop, Linux)**
+- Guest `player` works: VISIONOS, ANDROID_VR and IOS all return OK with itag 251 (Opus). TVHTML5 returns "The page needs to be reloaded".
+- The stream servers (`rrN---sn-xxxx.googlevideo.com`) change per request and can't be allowed one by one, so audio can only be confirmed on a real device. (Added `rr4---sn-2imeyn7r.googlevideo.com` to the env once; the next request used a different host.)
+
+**Waiting on device test:** a debug APK was sent to the user. Diagnostics screenshots will confirm F007 (Android) and F009.
+
+---
+
 ## 2026-11-29: Session 2 (continued: F002–F008)
 **Done**
 - F002: Home screen placeholder. `scripts/desktop-smoke.sh` runs `./init.sh` on Xvfb + openbox, screenshots it, closes it via the window manager and checks for exit code 0.

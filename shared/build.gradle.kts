@@ -31,6 +31,7 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.resources)
             api(libs.compose.ui.tooling.preview)
+            implementation(libs.compose.ui.backhandler)
             api(libs.lifecycle.viewmodel.compose)
             api(libs.lifecycle.runtime.compose)
             api(libs.kotlinx.coroutines.core)
@@ -42,6 +43,8 @@ kotlin {
             implementation(libs.sqldelight.android.driver)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.datasource)
         }
         val desktopMain by getting {
             dependencies {

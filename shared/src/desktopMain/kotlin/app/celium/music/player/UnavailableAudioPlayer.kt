@@ -1,0 +1,17 @@
+package app.celium.music.player
+
+import app.celium.music.sources.ytmusic.ResolvedStream
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Desktop audio output until the VLC player is built (F018). */
+class UnavailableAudioPlayer : AudioPlayer {
+    override val state: StateFlow<PlayerState> = MutableStateFlow(PlayerState())
+    override val isAvailable = false
+    override val unavailableReason = "Desktop audio isn't built yet (feature F018, VLC player). Stream lookup still works."
+    override fun play(stream: ResolvedStream) = Unit
+    override fun pause() = Unit
+    override fun resume() = Unit
+    override fun stop() = Unit
+    override fun release() = Unit
+}

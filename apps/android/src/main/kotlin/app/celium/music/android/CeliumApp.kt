@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.util.Log
 import app.celium.music.AppContainer
 import app.celium.music.data.createAndroidDatabase
+import app.celium.music.player.ExoAudioPlayer
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
 
@@ -19,6 +20,8 @@ class CeliumApp : Application() {
             database = createAndroidDatabase(this),
             httpEngine = OkHttp.create(),
             io = Dispatchers.IO,
+            audioPlayer = ExoAudioPlayer(this),
+            isDebug = debuggable,
             debugNetworkLog = if (debuggable) { e -> Log.d("CeliumNet", "${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
         )
         container.onAppStart { e -> Log.w("Celium", "Guest session setup failed: ${e.message}") }

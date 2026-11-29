@@ -177,7 +177,8 @@
         "Verify the debug info shows client VISIONOS or ANDROID_VR and itag 251 or 140",
         "Let it play to the end and verify no stall after 60 s (full file, not preview)"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "StreamResolver built + 11 unit tests. From the cloud box: VISIONOS/ANDROID_VR/IOS return OK with itag 251, but googlevideo hosts are blocked there, so audio is unconfirmed. Verify with Diagnostics > Test playback on a phone."
     },
     {
       "id": "F010",

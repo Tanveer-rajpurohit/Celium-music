@@ -2,6 +2,8 @@ package app.celium.music
 
 import app.celium.music.data.SqlGuestSessionStore
 import app.celium.music.db.CeliumDatabase
+import app.celium.music.player.AudioPlayer
+import app.celium.music.sources.ytmusic.StreamResolver
 import app.celium.music.sources.ytmusic.GuestSessionManager
 import app.celium.music.sources.ytmusic.NetworkLog
 import app.celium.music.sources.ytmusic.NetworkLogEntry
@@ -22,6 +24,9 @@ class AppContainer(
     val database: CeliumDatabase,
     httpEngine: HttpClientEngine,
     io: CoroutineDispatcher,
+    val audioPlayer: AudioPlayer,
+    /** Debug builds show the Diagnostics screen. */
+    val isDebug: Boolean,
     debugNetworkLog: ((NetworkLogEntry) -> Unit)? = null,
 ) {
     val scope = CoroutineScope(SupervisorJob() + io)
@@ -34,6 +39,12 @@ class AppContainer(
     val guestSessions = GuestSessionManager(
         store = guestSessionStore,
         fetchVisitorData = { VisitorData.fetch(guestHttp) },
+        now = { Clock.System.now().toEpochMilliseconds() },
+    )
+
+    val streamResolver = StreamResolver(
+        http = guestHttp,
+        sessions = guestSessions,
         now = { Clock.System.now().toEpochMilliseconds() },
     )
 
