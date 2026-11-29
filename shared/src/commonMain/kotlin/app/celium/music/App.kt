@@ -235,7 +235,8 @@ private fun AppContent(container: AppContainer) {
                 onSwipePlayNext = swipePlayNext,
                 onShuffle = shuffle,
             )
-            Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) })
+            Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) },
+                lyrics = { song, pos -> app.celium.music.ui.player.LyricsCard(container.lyrics, song, pos, container.playback::seekTo) })
             Route.Queue -> QueueScreen(container.playback, onBack = { stack.removeLast() }, contentPadding = content, onRemoved = { msg, undo -> showToast(msg, undo) })
             Route.Diagnostics -> DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { stack.removeLast() })
             is Route.Browse -> BrowseScreen(

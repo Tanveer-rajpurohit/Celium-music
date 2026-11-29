@@ -97,6 +97,9 @@ class AppContainer(
 
     val queueStore = QueueStore(database, settings, io)
 
+    /** Synced lyrics from LRCLIB (plain client, no YouTube headers or cookies). */
+    val lyrics by lazy { app.celium.music.sources.lyrics.LyricsRepository(app.celium.music.sources.lyrics.LrcLib(imageHttp)) }
+
     /** Likes, local playlists and play history (no account needed). */
     val library = LibraryRepository(database, io) { Clock.System.now().toEpochMilliseconds() }
 
