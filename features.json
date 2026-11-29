@@ -798,7 +798,11 @@
         "Verify spacing uses the 4/8 scale and type sizes are 34/22/17/15/12",
         "Verify there are no hard-coded colours or dp values outside the theme package (lint check passes)"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Tokens in ui/theme/Tokens.kt (palettes, 4/8 spacing, radius, sizes, type scale). Design v2 pending (see PROGRESS)."
     },
     {
       "id": "F045",
@@ -814,7 +818,11 @@
         "Verify lists and labels use Inter",
         "Verify times use tabular numbers"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Space Grotesk display, Inter body, Doto for numbers (bundled, OFL in docs/licenses)."
     },
     {
       "id": "F046",
@@ -830,7 +838,11 @@
         "Verify the app follows without a restart",
         "Verify text contrast is at least 4.5:1 in both (debug contrast check)"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Light/dark palettes follow isSystemInDarkTheme(); contrast not yet measured."
     },
     {
       "id": "F047",

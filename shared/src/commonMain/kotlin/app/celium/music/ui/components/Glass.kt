@@ -28,7 +28,9 @@ val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 @Composable
 fun Modifier.glass(shape: Shape, tint: Color = CeliumColors.GlassTint): Modifier {
     val backdrop = LocalBackdrop.current
-    if (backdrop == null || LocalVisualPrefs.current.reduceTransparency) return this.clip(shape).background(CeliumColors.SurfaceRaised)
+    if (LocalVisualPrefs.current.reduceTransparency) return this.clip(shape).background(CeliumColors.SurfaceRaised)
+    // No backdrop to refract (e.g. over the player's own glow): frosted tint only.
+    if (backdrop == null) return this.clip(shape).background(tint)
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = { shape },

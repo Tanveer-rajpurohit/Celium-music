@@ -43,13 +43,22 @@ import app.celium.music.sources.ytmusic.TitleCleaner
 import app.celium.music.ui.components.ActionButton
 import app.celium.music.ui.components.Artwork
 import app.celium.music.ui.components.SwipeRow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.celium.music.ui.components.GlassCircleButton
+import app.celium.music.ui.components.GlowCard
+import app.celium.music.ui.components.Icon
+import app.celium.music.ui.components.LimeTag
+import app.celium.music.ui.components.PillSurface
+import app.celium.music.ui.components.RingPlayButton
+import app.celium.music.ui.components.bloomColors
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
 import app.celium.music.ui.theme.Radius
 import app.celium.music.ui.theme.Size
 import app.celium.music.ui.theme.Space
 
-/** Home: the default Celium feed (SPEC §4), no account needed. */
+/** Home: the default Celium feed (SPEC §4), no account needed. Reference-style glass + glow design. */
 @Composable
 fun HomeScreen(
     vm: HomeViewModel,
@@ -61,15 +70,18 @@ fun HomeScreen(
     onOpenSettings: () -> Unit = {},
     onLongPress: ((MusicItem) -> Unit)? = null,
     onSwipePlayNext: ((MusicItem) -> Unit)? = null,
+    onPlayAll: (List<MusicItem.Song>) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LazyColumn(modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.l)) {
         item("header") {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
-                BasicText("Home", Modifier.semantics { heading() }, style = CeliumType.Display)
+                BasicText("Celium", Modifier.semantics { heading() }, style = CeliumType.Dots.copy(fontSize = 34.sp))
                 Spacer(Modifier.weight(1f))
-                onOpenDiagnostics?.let { ActionButton("Diagnostics", onClick = it); Spacer(Modifier.width(Space.s)) }
-                ActionButton("Settings", onClick = onOpenSettings)
+                onOpenDiagnostics?.let { BasicText("Diagnostics", Modifier.clip(RoundedCornerShape(Radius.l)).clickable(role = Role.Button, onClick = it).padding(Space.s), style = CeliumType.Caption) }
+                GlassCircleButton(Icon.Search, "Search", onOpenSearch)
+                Spacer(Modifier.width(Space.s))
+                GlassCircleButton(Icon.Settings, "Settings", onOpenSettings)
             }
         }
         if (state.shelves.isEmpty() && state.loading) item("skeleton") { Skeleton() }
@@ -80,6 +92,8 @@ fun HomeScreen(
             when (shelf.kind) {
                 FeedKind.Hero -> Hero(shelf.items.first(), onItem)
                 FeedKind.QuickPicks -> QuickPicks(shelf, onItem, onLongPress, onSwipePlayNext)
+                FeedKind.LanguageMix -> MixCard(shelf, onPlayAll)
+                FeedKind.TopSongs -> Ranked(shelf, onItem, onLongPress)
                 FeedKind.Moods -> Moods(shelf, onItem)
                 FeedKind.TopArtists -> Carousel(shelf, onItem, circle = true)
                 else -> Carousel(shelf, onItem)
@@ -89,36 +103,158 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ShelfTitle(title: String) =
-    BasicText(title, Modifier.padding(horizontal = Space.m).semantics { heading() }, style = CeliumType.Title)
+private fun ShelfTitle(title: String, trailing: String? = null) = Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.Bottom) {
+    BasicText(title, Modifier.weight(1f).semantics { heading() }, style = CeliumType.Title)
+    trailing?.let { BasicText(it, style = CeliumType.Caption) }
+}
 
 @Composable
 private fun Hero(item: MusicItem, onItem: (MusicItem) -> Unit) {
-    Box(
-        Modifier.padding(horizontal = Space.m).fillMaxWidth().height(Size.hero).clip(RoundedCornerShape(Radius.l))
-            .clickable(role = Role.Button) { onItem(item) }
-            .semantics { contentDescription = "Today's pick: ${item.title}" },
+    GlowCard(
+        item.thumbnailUrl, item.key,
+        Modifier.padding(horizontal = Space.m).fillMaxWidth().height(Size.hero + Space.xl * 2),
+        onClick = { onItem(item) },
+        description = "Today's pick: ${displayTitle(item)}",
     ) {
-        Artwork(item.thumbnailUrl, Modifier.fillMaxSize(), RoundedCornerShape(Radius.l), sizePx = 1080)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, CeliumColors.Scrim))))
-        Column(Modifier.align(Alignment.BottomStart).padding(Space.m)) {
-            BasicText("TODAY'S PICK", style = CeliumType.Caption.copy(color = CeliumColors.Accent))
-            BasicText(displayTitle(item), style = CeliumType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            BasicText(subtitleOf(item), style = CeliumType.Body.copy(color = CeliumColors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.align(Alignment.TopStart).padding(Space.l)) {
+            LimeTag("Today's pick")
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(Space.l).padding(end = Size.glassButton + Space.xl)) {
+            BasicText(displayTitle(item), style = CeliumType.Display.copy(color = Color.White, fontSize = 30.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(subtitleOf(item), style = CeliumType.Body.copy(color = Color.White.copy(alpha = 0.8f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        RingPlayButton(false, onClick = { onItem(item) }, modifier = Modifier.align(Alignment.BottomEnd).padding(Space.l), size = 58.dp)
+    }
+}
+
+/** Language mix: one glowing card that plays the whole mix (reference: gradient score cards). */
+@Composable
+private fun MixCard(shelf: FeedShelf, onPlayAll: (List<MusicItem.Song>) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    val songs = shelf.items.filterIsInstance<MusicItem.Song>()
+    val first = songs.firstOrNull()
+    GlowCard(
+        first?.thumbnailUrl, shelf.id,
+        Modifier.padding(horizontal = Space.m).fillMaxWidth().height(Size.mixCard),
+        onClick = { onPlayAll(songs) },
+        description = "${shelf.title}, ${songs.size} songs. Play",
+    ) {
+        Column(Modifier.align(Alignment.TopStart).padding(Space.l)) {
+            BasicText(shelf.title, style = CeliumType.Title.copy(color = Color.White))
+            BasicText(songs.take(3).joinToString(" · ") { it.artists.firstOrNull()?.name.orEmpty() }, style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.8f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(Modifier.align(Alignment.BottomStart).padding(Space.l), verticalAlignment = Alignment.Bottom) {
+            BasicText("${songs.size}", style = CeliumType.Dots.copy(color = Color.White, fontSize = 44.sp))
+            BasicText(" songs", Modifier.padding(bottom = Space.s), style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.8f)))
+        }
+        RingPlayButton(false, onClick = { onPlayAll(songs) }, modifier = Modifier.align(Alignment.BottomEnd).padding(Space.l), size = 52.dp)
+    }
+}
+
+/** Quick picks as white pills in columns of 4 (reference: contact pills). */
+@Composable
+private fun QuickPicks(shelf: FeedShelf, onItem: (MusicItem) -> Unit, onLongPress: ((MusicItem) -> Unit)?, onSwipe: ((MusicItem) -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    ShelfTitle(shelf.title)
+    LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        items(shelf.items.chunked(4)) { column ->
+            Column(Modifier.width(Size.cardWide), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                column.forEach { item ->
+                    SwipeRow(onSwipeRight = if (item is MusicItem.Song) onSwipe?.let { { it(item) } } else null) {
+                        PillSurface(Modifier.fillMaxWidth().height(Size.pill)) { PillRow(item, onItem, onLongPress) }
+                    }
+                }
+            }
         }
     }
 }
 
-/** Dense grid: 4 rows, scrolling sideways in columns (like Apple/YouTube Music quick picks). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun QuickPicks(shelf: FeedShelf, onItem: (MusicItem) -> Unit, onLongPress: ((MusicItem) -> Unit)?, onSwipe: ((MusicItem) -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-    ShelfTitle(shelf.title)
+private fun PillRow(item: MusicItem, onItem: (MusicItem) -> Unit, onLongPress: ((MusicItem) -> Unit)?) = Row(
+    Modifier.fillMaxSize().combinedClickable(role = Role.Button, onLongClick = onLongPress?.let { { it(item) } }) { onItem(item) }
+        .padding(start = Space.m, end = Space.s)
+        .semantics(mergeDescendants = true) { contentDescription = "Play ${displayTitle(item)}, ${subtitleOf(item)}" },
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        BasicText(displayTitle(item), style = CeliumType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(subtitleOf(item), style = CeliumType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Artwork(item.thumbnailUrl, Modifier.size(Size.thumbSmall), CircleShape, sizePx = 144)
+}
+
+/** Chart list with dot-matrix rank numbers. */
+@Composable
+private fun Ranked(shelf: FeedShelf, onItem: (MusicItem) -> Unit, onLongPress: ((MusicItem) -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    ShelfTitle(shelf.title, "Top ${shelf.items.size}")
     LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-        items(shelf.items.chunked(4)) { column ->
+        items(shelf.items.withIndex().toList().chunked(4)) { column ->
             Column(Modifier.width(Size.cardWide), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                column.forEach { SongRow(it, onItem, onLongPress = onLongPress, onSwipeRight = onSwipe) }
+                column.forEach { (i, item) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicText("${i + 1}".padStart(2, '0'), Modifier.width(Space.xl + Space.s), style = CeliumType.Dots.copy(fontSize = 20.sp, color = CeliumColors.TextSecondary))
+                        SongRow(item, onItem, onLongPress = onLongPress)
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Carousel(shelf: FeedShelf, onItem: (MusicItem) -> Unit, circle: Boolean = false) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    ShelfTitle(shelf.title)
+    LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+        items(shelf.items, key = { it.key }) { item ->
+            val w = if (circle) Size.artist else Size.card
+            Column(
+                Modifier.width(w).clip(RoundedCornerShape(Radius.m)).clickable(role = Role.Button) { onItem(item) }
+                    .semantics(mergeDescendants = true) { contentDescription = "${displayTitle(item)}, ${subtitleOf(item)}" },
+            ) {
+                val wide = item is MusicItem.Song && item.isVideo
+                Artwork(item.thumbnailUrl, Modifier.width(w).aspectRatio(if (wide) 16f / 9f else 1f), if (circle) CircleShape else RoundedCornerShape(Radius.l), sizePx = 400)
+                BasicText(displayTitle(item), Modifier.padding(top = Space.s), style = CeliumType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(subtitleOf(item), style = CeliumType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** Moods as gradient pills (reference: coloured pill tags). */
+@Composable
+private fun Moods(shelf: FeedShelf, onItem: (MusicItem) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+    ShelfTitle(shelf.title)
+    LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        items(shelf.items.chunked(2)) { pair ->
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                pair.forEach { mood ->
+                    Box(
+                        Modifier.width(Size.card).height(Size.moodTile).clip(RoundedCornerShape(Radius.l))
+                            .background(Brush.horizontalGradient(bloomColors(mood.title)))
+                            .clickable(role = Role.Button) { onItem(mood) }.padding(horizontal = Space.m),
+                        contentAlignment = Alignment.CenterStart,
+                    ) { BasicText(mood.title, style = CeliumType.Body.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Skeleton() = Column(Modifier.padding(horizontal = Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+    Box(Modifier.fillMaxWidth().height(Size.hero + Space.xl * 2).clip(RoundedCornerShape(Radius.xl)).background(CeliumColors.Placeholder))
+    repeat(2) {
+        Box(Modifier.width(Size.card).height(Space.l).clip(RoundedCornerShape(Radius.s)).background(CeliumColors.Placeholder))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+            repeat(3) { Box(Modifier.size(Size.card).clip(RoundedCornerShape(Radius.l)).background(CeliumColors.Surface)) }
+        }
+    }
+}
+
+@Composable
+fun ErrorRow(message: String, onRetry: () -> Unit) = PillSurface(Modifier.padding(horizontal = Space.m).fillMaxWidth()) {
+    Row(Modifier.padding(Space.s), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(message, Modifier.weight(1f).padding(start = Space.s), style = CeliumType.Body)
+        ActionButton("Retry", onClick = onRetry)
     }
 }
 
@@ -155,72 +291,6 @@ private fun SongRowContent(item: MusicItem, onItem: (MusicItem) -> Unit, index: 
             BasicText(subtitleOf(item), style = CeliumType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-@Composable
-private fun Carousel(shelf: FeedShelf, onItem: (MusicItem) -> Unit, circle: Boolean = false) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-    ShelfTitle(shelf.title)
-    LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-        items(shelf.items, key = { it.key }) { item ->
-            val w = if (circle) Size.artist else Size.card
-            Column(
-                Modifier.width(w).clip(RoundedCornerShape(Radius.s)).clickable(role = Role.Button) { onItem(item) }
-                    .semantics(mergeDescendants = true) { contentDescription = "${item.title}, ${subtitleOf(item)}" },
-            ) {
-                val wide = item is MusicItem.Song && item.isVideo
-                Artwork(
-                    item.thumbnailUrl,
-                    Modifier.width(w).aspectRatio(if (wide) 16f / 9f else 1f),
-                    if (circle) CircleShape else RoundedCornerShape(Radius.s),
-                    sizePx = 400,
-                )
-                BasicText(displayTitle(item), Modifier.padding(top = Space.xs), style = CeliumType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                BasicText(subtitleOf(item), style = CeliumType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Moods(shelf: FeedShelf, onItem: (MusicItem) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-    ShelfTitle(shelf.title)
-    LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        items(shelf.items.chunked(2)) { pair ->
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                pair.forEach { mood ->
-                    val stripe = (mood as? MusicItem.Mood)?.color?.let { Color(it.toInt()) } ?: CeliumColors.Accent
-                    Row(
-                        Modifier.width(Size.card).height(Size.moodTile).clip(RoundedCornerShape(Radius.s)).background(CeliumColors.Surface)
-                            .clickable(role = Role.Button) { onItem(mood) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.width(Space.xs).fillMaxSize().background(stripe))
-                        BasicText(mood.title, Modifier.padding(horizontal = Space.s), style = CeliumType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Skeleton() = Column(Modifier.padding(horizontal = Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-    Box(Modifier.fillMaxWidth().height(Size.hero).clip(RoundedCornerShape(Radius.l)).background(CeliumColors.Placeholder))
-    repeat(2) {
-        Box(Modifier.width(Size.card).height(Space.l).clip(RoundedCornerShape(Radius.s)).background(CeliumColors.Placeholder))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            repeat(3) { Box(Modifier.size(Size.card).clip(RoundedCornerShape(Radius.s)).background(CeliumColors.Surface)) }
-        }
-    }
-}
-
-@Composable
-fun ErrorRow(message: String, onRetry: () -> Unit) = Row(
-    Modifier.padding(horizontal = Space.m).fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(CeliumColors.Surface).padding(Space.s),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    BasicText(message, Modifier.weight(1f).padding(start = Space.s), style = CeliumType.Body)
-    ActionButton("Retry", onClick = onRetry)
 }
 
 /** Title for display: music-video noise removed (F-quality: research §3.3). */

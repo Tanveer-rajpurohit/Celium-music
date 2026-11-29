@@ -64,7 +64,7 @@ Open it from the Settings button on Home or Library.
    - [ ] On Android 13+, the bar and tabs look like glass: content bends and blurs behind them, not just a flat colour.
    - [ ] On Android 12 you get blur; on older versions a solid bar. Either is fine.
 
-## 7. Still to confirm from before
+## 8. Still to confirm from before
 - [ ] Lock the phone while playing: music continues, and the lock-screen ⏮ ⏯ ⏭ work.
 - [ ] A song plays to the very end, then the next one starts by itself.
 - [ ] Home in India: any junk left? List the titles.

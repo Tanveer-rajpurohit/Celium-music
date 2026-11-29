@@ -9,6 +9,27 @@ Newest session first. Each entry: what changed, what's verified, what's next, bl
 
 ---
 
+## 2026-11-29: Session 2 (end: batch 0.5.0 built; design v2 brief for next session)
+**Done in this batch (APK 0.5.0 built, checklist in `docs/TESTING-0.5.0.md`)**
+- Queue and position remembered across restarts (F026). Swipe right = Play next, left = Remove with Undo (F124).
+- Full player with seek bar (F023). Bottom tabs + Library: likes, local playlists, history, play events (F052, F074–F078).
+- Settings: languages, region, Wi-Fi/mobile quality caps, volume levelling, autoplay, licenses (F095, F092, F031).
+- Design v1 from the user's references (rondesignlab): grey studio background, white pills, art-blurred glow cards, lime tag, ring play button, glass tab bar/mini player (Kyant Backdrop), line icons, Space Grotesk/Inter/Doto fonts.
+
+**Build environment note (cloud box only)**
+- Maven Central here returns random false 404s (~50%). Fix: local retrying mirror `scratchpad/mirror/mirror.py` (port 8099) + `~/.gradle/init.d/local-mirror.gradle.kts` (routes Central/Google through it; Google limited to androidx/com.android/com.google). Start the mirror before building: `nohup python3 -I <scratchpad>/mirror/mirror.py <scratchpad>/mirror/cache &`. Nothing in the repo depends on it. CI on GitHub is unaffected.
+- `pluginManagement` no longer lists the Gradle plugin portal.
+
+**User feedback on design v1 → brief for design v2 (do this next)**
+- v1 is "clean but has no taste". The user wants it end to end like the references, especially the **dark, moody ones**: deep blue/teal, a blurred hooded figure or photo behind floating glass, pink/orange heat glows, glass pills with real depth.
+- Dot-matrix (Doto) only as an occasional accent, not forced everywhere.
+- **Motion-led design**, studio level: spring physics, shared-element art transitions, parallax, cards that tilt and lift, a breathing glow behind the player, staggered shelf entrances.
+- **Shaders:** animated mesh-gradient / heat-glow backgrounds with AGSL RuntimeShader on Android 13+ and Skia SkSL on desktop (same shader source through Compose `RuntimeShader`/`ShaderBrush`); grain/noise overlay; fallbacks below API 33. Study how top studios do it before building.
+- Glass language must match the references: thick translucent pills, inner highlight rim, refraction.
+- The user asked to compact the session before starting this.
+
+---
+
 ## 2026-11-29: Session 2 (continued: better default feed, APK 0.4.0)
 **User feedback:** the India default feed was "brainrot", not music. Also wants swipe right = play next, swipe left = remove. Added as F121–F124.
 

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.celium.music.resources.Res
+import app.celium.music.resources.doto
 import app.celium.music.resources.inter_bold
 import app.celium.music.resources.inter_medium
 import app.celium.music.resources.inter_regular
@@ -45,26 +46,28 @@ data class Palette(
     val isDark: Boolean,
 )
 
+/** Deep blue-teal night (reference: dark glass screens). */
 val DarkPalette = Palette(
-    background = Color(0xFF0B0B0F), surface = Color(0xFF17171D), surfaceRaised = Color(0xFF22222A),
-    textPrimary = Color(0xFFF5F5F7), textSecondary = Color(0xFFA1A1AA), accent = Color(0xFFFF4D6D), onAccent = Color(0xFF14080B),
-    success = Color(0xFF34C759), warning = Color(0xFFFFCC00), error = Color(0xFFFF453A),
-    placeholder = Color(0xFF2A2A33), scrim = Color(0xCC0B0B0F), glassTint = Color(0x8C17171D), isDark = true,
+    background = Color(0xFF0A141B), surface = Color(0xFF13222C), surfaceRaised = Color(0xFF1C2F3B),
+    textPrimary = Color(0xFFF2F5F7), textSecondary = Color(0xFF93A4AF), accent = Color(0xFFD7F35A), onAccent = Color(0xFF10140A),
+    success = Color(0xFF5FD38D), warning = Color(0xFFF5C451), error = Color(0xFFFF6B6B),
+    placeholder = Color(0xFF1E2E38), scrim = Color(0xCC071016), glassTint = Color(0x661C2F3B), isDark = true,
 )
 
+/** Soft studio grey with white pills (reference: light product screens). */
 val LightPalette = Palette(
-    background = Color(0xFFF6F6F8), surface = Color(0xFFFFFFFF), surfaceRaised = Color(0xFFECECF1),
-    textPrimary = Color(0xFF111114), textSecondary = Color(0xFF5E5E68), accent = Color(0xFFD81B47), onAccent = Color(0xFFFFFFFF),
-    success = Color(0xFF1E8E3E), warning = Color(0xFF9A6B00), error = Color(0xFFC62828),
-    placeholder = Color(0xFFE2E2E8), scrim = Color(0x99000000), glassTint = Color(0xA6FFFFFF), isDark = false,
+    background = Color(0xFFE7E8EB), surface = Color(0xFFF8F8F9), surfaceRaised = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF16181B), textSecondary = Color(0xFF7A7F87), accent = Color(0xFFD7F35A), onAccent = Color(0xFF16181B),
+    success = Color(0xFF2E9E57), warning = Color(0xFF9A6B00), error = Color(0xFFD13A3A),
+    placeholder = Color(0xFFDCDDE1), scrim = Color(0x80202226), glassTint = Color(0x8CFFFFFF), isDark = false,
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
 
 @Immutable
-data class Fonts(val display: FontFamily, val body: FontFamily)
+data class Fonts(val display: FontFamily, val body: FontFamily, val dots: FontFamily)
 
-val LocalFonts = staticCompositionLocalOf { Fonts(FontFamily.Default, FontFamily.Default) }
+val LocalFonts = staticCompositionLocalOf { Fonts(FontFamily.Default, FontFamily.Default, FontFamily.Monospace) }
 
 /** User accessibility preferences that change visuals (F062). */
 @Immutable
@@ -87,6 +90,7 @@ fun CeliumTheme(prefs: VisualPrefs = VisualPrefs(), dark: Boolean = isSystemInDa
             Font(Res.font.inter_semibold, FontWeight.SemiBold),
             Font(Res.font.inter_bold, FontWeight.Bold),
         ),
+        dots = FontFamily(Font(Res.font.doto, FontWeight.Normal), Font(Res.font.doto, FontWeight.Bold)),
     )
     CompositionLocalProvider(LocalPalette provides if (dark) DarkPalette else LightPalette, LocalFonts provides fonts, LocalVisualPrefs provides prefs, content = content)
 }
@@ -118,9 +122,11 @@ object Space {
 }
 
 object Radius {
-    val s = 8.dp
-    val m = 14.dp
-    val l = 22.dp
+    val s = 10.dp
+    val m = 18.dp
+    val l = 28.dp
+    /** Big squircle cards (reference: gradient cards). */
+    val xl = 36.dp
 }
 
 /** Component sizes. */
@@ -134,15 +140,23 @@ object Size {
     val nowPlayingBar = 64.dp
     val tabBar = 56.dp
     val moodTile = 52.dp
+    val glassButton = 48.dp
+    val mixCard = 220.dp
+    val pill = 64.dp
 }
 
-/** Type scale 34 / 22 / 17 / 15 / 12. Space Grotesk for display, Inter for everything else. */
+/**
+ * Type scale 34 / 22 / 17 / 15 / 12. Light Space Grotesk for display (the references use thin,
+ * airy headings), Inter for text, Doto dot-matrix for numbers.
+ */
 object CeliumType {
-    val Display @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = LocalFonts.current.display, letterSpacing = (-0.5).sp)
-    val Title @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, fontFamily = LocalFonts.current.display)
+    val Display @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.Normal, fontFamily = LocalFonts.current.display, letterSpacing = (-0.8).sp)
+    val Title @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Normal, fontFamily = LocalFonts.current.display, letterSpacing = (-0.3).sp)
     val Headline @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = LocalFonts.current.body)
     val Body @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 15.sp, fontFamily = LocalFonts.current.body)
     val Caption @Composable get() = TextStyle(color = CeliumColors.TextSecondary, fontSize = 12.sp, fontFamily = LocalFonts.current.body)
+    /** Dot-matrix numbers (counts, ranks, times). */
+    val Dots @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 28.sp, fontFamily = LocalFonts.current.dots, fontWeight = FontWeight.Bold)
     /** Times and counters: tabular figures so digits don't jump. */
     val Mono @Composable get() = TextStyle(color = CeliumColors.TextSecondary, fontSize = 12.sp, fontFamily = LocalFonts.current.body, fontFeatureSettings = "tnum", textAlign = TextAlign.Start)
 }

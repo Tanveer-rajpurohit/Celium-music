@@ -170,6 +170,7 @@ private fun AppContent(container: AppContainer) {
                 onOpenSettings = { stack.add(Route.Settings) },
                 onLongPress = longPress,
                 onSwipePlayNext = swipePlayNext,
+                onPlayAll = { songs -> container.playback.playAll(songs, 0, app.celium.music.player.QueueOrigin.Album) },
             )
             Route.Search -> SearchScreen(
                 viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { tab = Tab.Home },
@@ -221,7 +222,6 @@ private fun AppContent(container: AppContainer) {
                     onPrevious = container.playback::previous,
                     onTogglePause = container.playback::togglePause,
                     onNext = container.playback::next,
-                    modifier = Modifier.padding(horizontal = Space.s),
                 )
             }
             TabBar(tab, onSelect = { t -> if (t == tab) stacks.getValue(t).let { s -> while (s.size > 1) s.removeLast() } else tab = t })
