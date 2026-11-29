@@ -1892,6 +1892,74 @@
         "Reconnect Bluetooth headphones and verify it resumes"
       ],
       "status": "failing"
+    },
+    {
+      "id": "F121",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Default feed shows official music only (no user-upload 'brainrot')",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Fresh install in India, skip onboarding",
+        "Open Home and check 30 songs across all shelves",
+        "Verify each is an official track or official video (linked to a YouTube Music artist page), not a random channel upload",
+        "Verify no Shorts, memes, reaction videos, 'slowed + reverb' re-uploads, jukeboxes or mashups appear",
+        "Verify autoplay radio follows the same rule"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F122",
+      "priority": "P0",
+      "area": "feed",
+      "title": "YouTube Music curated playlists shelf",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open Home with no account",
+        "Verify a shelf of YouTube Music's own curated playlists (owner 'YouTube Music', ids starting RDCLAK5uy)",
+        "Open one and verify its songs play"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F123",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Language picks steer the default feed",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Fresh install: in onboarding pick Hindi and Punjabi",
+        "Verify Home shows 'Hindi hits' / 'Punjabi hits' style shelves and radio mixes in those languages",
+        "Change languages in Settings and verify Home updates on next refresh",
+        "Skip onboarding and verify the feed still works with region defaults"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F124",
+      "priority": "P1",
+      "area": "mobile-ui",
+      "title": "Swipe song rows: right = Play next, left = Remove",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "In search results, swipe a song right and verify it's added as Play next with a short confirmation",
+        "In the queue, swipe an upcoming song left and verify it's removed with an Undo option that restores it",
+        "In a local playlist, swipe left and verify the song is removed with Undo",
+        "Verify swipe-left is not offered where removing makes no sense (Home feed, search results)",
+        "With TalkBack on, verify the same actions are available as accessibility actions without swiping"
+      ],
+      "status": "failing"
     }
   ]
 }
