@@ -28,7 +28,7 @@ import app.celium.music.ui.theme.Space
 @Composable
 fun TabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().padding(Space.s).height(Size.tabBar).clip(RoundedCornerShape(Radius.l)).background(CeliumColors.Surface),
+        modifier.fillMaxWidth().padding(Space.s).height(Size.tabBar).glass(RoundedCornerShape(Radius.l)),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -38,7 +38,7 @@ fun TabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier)
                 Modifier.weight(1f).height(Size.tabBar).clickable(role = Role.Tab) { onSelect(t) }.semantics { selected = on },
                 contentAlignment = Alignment.Center,
             ) {
-                BasicText(t.label, style = CeliumType.Body.copy(color = if (on) CeliumColors.Accent else CeliumColors.TextSecondary))
+                BasicText(t.label, style = CeliumType.Body.copy(color = if (on) CeliumColors.Accent else CeliumColors.TextPrimary, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null))
             }
         }
     }

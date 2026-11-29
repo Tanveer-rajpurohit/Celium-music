@@ -33,6 +33,7 @@ kotlin {
             api(libs.compose.ui.tooling.preview)
             implementation(libs.compose.ui.backhandler)
             implementation(libs.coil.compose)
+            implementation(libs.backdrop)
             implementation(libs.coil.network.ktor3)
             api(libs.lifecycle.viewmodel.compose)
             api(libs.lifecycle.runtime.compose)

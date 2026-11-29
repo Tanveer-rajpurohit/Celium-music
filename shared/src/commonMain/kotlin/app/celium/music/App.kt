@@ -51,6 +51,11 @@ import app.celium.music.ui.search.SearchViewModel
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.Size
 import app.celium.music.ui.theme.Space
+import androidx.compose.runtime.CompositionLocalProvider
+import app.celium.music.ui.components.LocalBackdrop
+import app.celium.music.ui.theme.CeliumTheme
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.network.ktor3.KtorNetworkFetcherFactory
@@ -81,6 +86,12 @@ private data class Prompt(val title: String, val initial: String, val confirm: S
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) // BackHandler
 @Composable
 fun App(container: AppContainer) {
+    CeliumTheme { AppContent(container) }
+}
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) // BackHandler
+@Composable
+private fun AppContent(container: AppContainer) {
     setSingletonImageLoaderFactory { ctx ->
         ImageLoader.Builder(ctx).components { add(KtorNetworkFetcherFactory(httpClient = { container.imageHttp })) }.crossfade(true).build()
     }
@@ -138,8 +149,11 @@ fun App(container: AppContainer) {
         is MusicItem.Mood -> stack.add(Route.Browse(item.ref, item.title))
     }
 
+    val backdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize().background(CeliumColors.Background)) {
         BackHandler(enabled = stack.size > 1 || tab != Tab.Home) { if (stack.size > 1) stack.removeLast() else tab = Tab.Home }
+        // Screen content is the backdrop the floating glass controls refract.
+        Box(Modifier.fillMaxSize().background(CeliumColors.Background).layerBackdrop(backdrop)) {
         when (route) {
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
@@ -194,11 +208,10 @@ fun App(container: AppContainer) {
                 contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
             )
         }
+        }
 
-        if (!fullScreen) Column(
-            Modifier.align(Alignment.BottomCenter)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, CeliumColors.Background, CeliumColors.Background)))
-                .padding(WindowInsets.navigationBars.asPaddingValues()),
+        if (!fullScreen) CompositionLocalProvider(LocalBackdrop provides backdrop) { Column(
+            Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues()),
         ) {
             toast?.let { tst -> ToastBar(tst, onUndo = { tst.undo?.invoke(); toast = null }, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) }
             nowPlaying?.let { np ->
@@ -212,7 +225,7 @@ fun App(container: AppContainer) {
                 )
             }
             TabBar(tab, onSelect = { t -> if (t == tab) stacks.getValue(t).let { s -> while (s.size > 1) s.removeLast() } else tab = t })
-        }
+        } }
 
         actionsFor?.let { song ->
             val liked by library.isLiked(song.videoId).collectAsState(false)

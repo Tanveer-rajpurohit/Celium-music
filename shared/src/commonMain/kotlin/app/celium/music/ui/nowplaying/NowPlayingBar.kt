@@ -27,6 +27,7 @@ import app.celium.music.player.NowPlaying
 import app.celium.music.player.PlaybackStatus
 import app.celium.music.ui.components.ActionButton
 import app.celium.music.ui.components.Artwork
+import app.celium.music.ui.components.glass
 import app.celium.music.ui.home.displayTitle
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
@@ -45,7 +46,7 @@ fun NowPlayingBar(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(CeliumColors.SurfaceRaised)
+        modifier.fillMaxWidth().glass(RoundedCornerShape(Radius.m))
             // Swipe up to open the full player.
             .pointerInput(Unit) {
                 var total = 0f
