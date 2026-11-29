@@ -1,5 +1,6 @@
 package app.celium.music
 
+import app.celium.music.data.LibraryRepository
 import app.celium.music.data.QueueStore
 import app.celium.music.data.SettingsStore
 import app.celium.music.data.SqlGuestSessionStore
@@ -85,6 +86,9 @@ class AppContainer(
 
     val queueStore = QueueStore(database, settings, io)
 
+    /** Likes, local playlists and play history (no account needed). */
+    val library = LibraryRepository(database, io) { Clock.System.now().toEpochMilliseconds() }
+
     /** Plain client for album art (image CDNs need no YouTube headers and get no cookies). */
     val imageHttp = HttpClient(httpEngine)
 
@@ -98,6 +102,9 @@ class AppContainer(
             runCatching { queueStore.load() }.getOrNull()?.let { playback.restore(it.queue, it.positionMs) }
             playback.onPersist = { q, pos -> scope.launch { runCatching { queueStore.save(q, pos) } } }
             playback.onClear = { scope.launch { runCatching { queueStore.clear() } } }
+            playback.onPlayFinished = { song, startedAt, ms, completed, reason ->
+                if (ms > 0) scope.launch { runCatching { library.recordPlay(song, startedAt, ms, completed, reason) } }
+            }
         }
     }
 }

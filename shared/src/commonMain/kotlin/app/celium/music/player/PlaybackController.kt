@@ -163,6 +163,7 @@ class PlaybackController(
     fun retry() = startCurrent()
 
     fun stop() {
+        finishCurrentPlay(endedNaturally = false)
         playJob?.cancel(); radioJob?.cancel()
         player.stop()
         pendingSeekMs = 0
@@ -173,9 +174,27 @@ class PlaybackController(
     /** Called when the queue is cleared, so the saved copy is removed too. */
     var onClear: (() -> Unit)? = null
 
+    /** Called when a song stops playing (ended, skipped or replaced), for history (F082/F084). */
+    var onPlayFinished: ((song: MusicItem.Song, startedAt: Long, msPlayed: Long, completed: Boolean, reason: String) -> Unit)? = null
+    private var playing: Triple<MusicItem.Song, Long, String>? = null
+    private val clock = now
+
+    private fun finishCurrentPlay(endedNaturally: Boolean) {
+        val (song, startedAt, reason) = playing ?: return
+        playing = null
+        val p = player.state.value
+        val duration = p.durationMs.takeIf { it > 0 } ?: ((song.durationSec ?: 0) * 1000L)
+        val played = if (endedNaturally && duration > 0) duration else p.positionMs
+        val completed = endedNaturally || (duration > 0 && played >= duration - 5_000)
+        onPlayFinished?.invoke(song, startedAt, played, completed, reason)
+    }
+
     // --- Player events (also from notification / lock screen buttons) ---
 
-    override fun onEnded() = advance(userAction = false)
+    override fun onEnded() {
+        finishCurrentPlay(endedNaturally = true)
+        advance(userAction = false)
+    }
     override fun onNext() = next()
     override fun onPrevious() = previous()
 
@@ -218,6 +237,7 @@ class PlaybackController(
 
     private fun startCurrent() {
         val entry = queue.current ?: return
+        finishCurrentPlay(endedNaturally = false)
         playJob?.cancel()
         player.stop()
         val seekTo = if (session.value.restored) pendingSeekMs else 0L
@@ -239,6 +259,7 @@ class PlaybackController(
             }
             player.play(stream, TrackMeta(TitleCleaner.clean(entry.song.title), entry.song.artistLine, entry.song.thumbnailUrl))
             if (seekTo > 0) player.seekTo(seekTo)
+            playing = Triple(entry.song, clock(), entry.origin.name.lowercase())
             session.update { it.copy(resolving = false) }
             prefetchNext()
             if (queue.upNext.isEmpty() && autoplay && queue.repeat == RepeatMode.Off) {

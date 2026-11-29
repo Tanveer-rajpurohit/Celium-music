@@ -67,8 +67,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("Home", Modifier.semantics { heading() }, style = CeliumType.Display)
                 Spacer(Modifier.weight(1f))
-                ActionButton("Search", onClick = onOpenSearch)
-                onOpenDiagnostics?.let { Spacer(Modifier.width(Space.s)); ActionButton("Diagnostics", onClick = it) }
+                onOpenDiagnostics?.let { ActionButton("Diagnostics", onClick = it) }
             }
         }
         if (state.shelves.isEmpty() && state.loading) item("skeleton") { Skeleton() }

@@ -1,0 +1,37 @@
+-- v3 -> v4: library (likes, playlists, play history).
+
+CREATE TABLE liked_song (
+    video_id TEXT NOT NULL PRIMARY KEY,
+    song_json TEXT NOT NULL,
+    liked_at INTEGER NOT NULL
+);
+
+CREATE TABLE playlist (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE playlist_track (
+    playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    video_id TEXT NOT NULL,
+    song_json TEXT NOT NULL,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, position)
+);
+
+-- One row per play (F084): used for history and recommendations.
+CREATE TABLE play_event (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id TEXT NOT NULL,
+    song_json TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ms_played INTEGER NOT NULL,
+    completed INTEGER NOT NULL,
+    skipped_early INTEGER NOT NULL,
+    start_reason TEXT NOT NULL
+);
+CREATE INDEX play_event_started ON play_event(started_at);
+

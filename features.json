@@ -879,7 +879,11 @@
         "Verify no clipped text or overlapping controls",
         "Rotate the player to landscape and verify the art and controls sit side by side"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Bottom tabs Home/Search/Library, each with its own back stack; tapping the current tab pops to its root; Back goes to Home. Glass styling in design pass."
     },
     {
       "id": "F053",
@@ -1285,7 +1289,11 @@
         "Play one song fully, skip one at 10 s",
         "Verify play_event rows with completed=true and skippedEarly=true respectively"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Local playlists: create, rename, delete, add (long-press > Add to playlist), remove by swipe-left with Undo. Persisted in DB (migration 3.sqm). Desktop: create checked."
     },
     {
       "id": "F080",
@@ -1299,7 +1307,11 @@
         "Run ./gradlew :shared:test",
         "Verify tests cover decay half-life, skip penalty and like boost"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Like without account: long-press > Like, or ♡ in the player; Library > Liked songs; swipe-left to unlike with Undo."
     },
     {
       "id": "F081",
@@ -1329,7 +1341,11 @@
         "Build history across two clearly different genres",
         "Verify at least two Daily Mixes, each matching one genre"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "History tab grouped by Today/Yesterday/date, newest first, Clear history. Shows 'skipped' for early skips."
     },
     {
       "id": "F083",
@@ -1344,7 +1360,11 @@
         "Have a high-affinity artist with a release in the last 14 days",
         "Verify the release appears in 'New for you'"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Empty states for playlists/liked/history. Spec mentions Sign in / Import actions: those features don't exist yet, so they're not shown (no fake buttons)."
     },
     {
       "id": "F084",
@@ -1359,7 +1379,11 @@
         "With 2 weeks of history, open Home",
         "Verify Discover has only never-played tracks, On repeat has the top played in 30 days, Rediscover has old favourites not played in 60+ days"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "play_event rows: ms played, completed, skipped (<30 s, not finished), start reason (user/album/autoplay). Controller test playEventsRecordCompletionAndSkips."
     },
     {
       "id": "F085",

@@ -1,0 +1,79 @@
+-- Library (SPEC §7): likes, local playlists and listening history. Songs are stored as JSON.
+
+CREATE TABLE liked_song (
+    video_id TEXT NOT NULL PRIMARY KEY,
+    song_json TEXT NOT NULL,
+    liked_at INTEGER NOT NULL
+);
+
+CREATE TABLE playlist (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE playlist_track (
+    playlist_id INTEGER NOT NULL REFERENCES playlist(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    video_id TEXT NOT NULL,
+    song_json TEXT NOT NULL,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, position)
+);
+
+-- One row per play (F084): used for history and recommendations.
+CREATE TABLE play_event (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    video_id TEXT NOT NULL,
+    song_json TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    ms_played INTEGER NOT NULL,
+    completed INTEGER NOT NULL,
+    skipped_early INTEGER NOT NULL,
+    start_reason TEXT NOT NULL
+);
+CREATE INDEX play_event_started ON play_event(started_at);
+
+likedAll:
+SELECT * FROM liked_song ORDER BY liked_at DESC;
+isLiked:
+SELECT COUNT(*) FROM liked_song WHERE video_id = ?;
+like:
+INSERT OR REPLACE INTO liked_song (video_id, song_json, liked_at) VALUES (?, ?, ?);
+unlike:
+DELETE FROM liked_song WHERE video_id = ?;
+
+playlistsAll:
+SELECT p.*, (SELECT COUNT(*) FROM playlist_track t WHERE t.playlist_id = p.id) AS track_count
+FROM playlist p ORDER BY p.updated_at DESC;
+playlistById:
+SELECT * FROM playlist WHERE id = ?;
+playlistInsert:
+INSERT INTO playlist (title, created_at, updated_at) VALUES (?, ?, ?);
+lastId:
+SELECT last_insert_rowid();
+playlistRename:
+UPDATE playlist SET title = ?, updated_at = ? WHERE id = ?;
+playlistTouch:
+UPDATE playlist SET updated_at = ? WHERE id = ?;
+playlistDelete:
+DELETE FROM playlist WHERE id = ?;
+
+tracks:
+SELECT * FROM playlist_track WHERE playlist_id = ? ORDER BY position;
+tracksDeleteAll:
+DELETE FROM playlist_track WHERE playlist_id = ?;
+trackInsert:
+INSERT INTO playlist_track (playlist_id, position, video_id, song_json, added_at) VALUES (?, ?, ?, ?, ?);
+maxPosition:
+SELECT COALESCE(MAX(position), -1) FROM playlist_track WHERE playlist_id = ?;
+
+eventInsert:
+INSERT INTO play_event (video_id, song_json, started_at, ms_played, completed, skipped_early, start_reason) VALUES (?, ?, ?, ?, ?, ?, ?);
+eventsRecent:
+SELECT * FROM play_event ORDER BY started_at DESC LIMIT ?;
+eventsSince:
+SELECT * FROM play_event WHERE started_at >= ? ORDER BY started_at DESC;
+eventsClear:
+DELETE FROM play_event;

@@ -26,7 +26,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.celium.music.data.LibraryRepository
 import app.celium.music.player.PlaybackController
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import app.celium.music.player.PlaybackStatus
 import app.celium.music.player.RepeatMode
 import app.celium.music.ui.components.ActionButton
@@ -41,7 +45,8 @@ import app.celium.music.ui.theme.Space
 
 /** Full player (F023). Swipe down to close. Landscape/desktop puts art and controls side by side. */
 @Composable
-fun PlayerScreen(playback: PlaybackController, onClose: () -> Unit, onOpenQueue: () -> Unit) {
+fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClose: () -> Unit, onOpenQueue: () -> Unit) {
+    val scope = rememberCoroutineScope()
     val np by playback.nowPlaying.collectAsStateWithLifecycle()
     val now = np
     Box(
@@ -65,7 +70,11 @@ fun PlayerScreen(playback: PlaybackController, onClose: () -> Unit, onOpenQueue:
             val controls: @Composable (Modifier) -> Unit = { m ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(Space.m)) {
                     BasicText(displayTitle(now.song), Modifier.semantics { heading() }, style = CeliumType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    BasicText(now.song.artistLine, style = CeliumType.Body.copy(color = CeliumColors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val liked by library.isLiked(now.song.videoId).collectAsState(false)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(now.song.artistLine, Modifier.weight(1f), style = CeliumType.Body.copy(color = CeliumColors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        ActionButton(if (liked) "♥ Liked" else "♡ Like") { scope.launch { library.setLiked(now.song, !liked) } }
+                    }
                     val p = now.player
                     val position = if (now.restored) now.restoredPositionMs else p.positionMs
                     val duration = if (p.durationMs > 0) p.durationMs else (now.song.durationSec ?: 0) * 1000L

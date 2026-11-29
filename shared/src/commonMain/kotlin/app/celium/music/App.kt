@@ -2,6 +2,7 @@ package app.celium.music
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -10,55 +11,69 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.ImageLoader
-import coil3.compose.setSingletonImageLoaderFactory
-import coil3.network.ktor3.KtorNetworkFetcherFactory
-import coil3.request.crossfade
 import app.celium.music.sources.ytmusic.BrowseRef
 import app.celium.music.sources.ytmusic.MusicItem
+import app.celium.music.sources.ytmusic.MusicLanguage
 import app.celium.music.ui.browse.BrowseScreen
 import app.celium.music.ui.browse.BrowseViewModel
+import app.celium.music.ui.components.SongActionsSheet
+import app.celium.music.ui.components.TabBar
+import app.celium.music.ui.components.TextPrompt
+import app.celium.music.ui.components.Toast
+import app.celium.music.ui.components.ToastBar
 import app.celium.music.ui.diagnostics.DiagnosticsScreen
 import app.celium.music.ui.diagnostics.DiagnosticsViewModel
 import app.celium.music.ui.home.HomeScreen
 import app.celium.music.ui.home.HomeViewModel
+import app.celium.music.ui.home.displayTitle
+import app.celium.music.ui.library.LibraryScreen
+import app.celium.music.ui.library.PlaylistScreen
 import app.celium.music.ui.nowplaying.NowPlayingBar
-import app.celium.music.ui.queue.QueueScreen
-import app.celium.music.ui.player.PlayerScreen
 import app.celium.music.ui.onboarding.LanguageScreen
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import app.celium.music.sources.ytmusic.MusicLanguage
-import app.celium.music.ui.components.SongActionsSheet
-import app.celium.music.ui.components.Toast
-import app.celium.music.ui.components.ToastBar
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import app.celium.music.ui.player.PlayerScreen
+import app.celium.music.ui.queue.QueueScreen
 import app.celium.music.ui.search.SearchScreen
 import app.celium.music.ui.search.SearchViewModel
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.Size
 import app.celium.music.ui.theme.Space
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.crossfade
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The three main sections (F052). Each keeps its own back stack. */
+enum class Tab(val label: String) { Home("Home"), Search("Search"), Library("Library") }
 
 private sealed interface Route {
     data object Home : Route
-    data object Diagnostics : Route
     data object Search : Route
+    data object Library : Route
+    data object Diagnostics : Route
     data object Queue : Route
     data object Languages : Route
     data object Player : Route
     data class Browse(val ref: BrowseRef, val title: String) : Route
+    data class LocalPlaylist(val id: Long) : Route
 }
+
+/** A dialog asking for a playlist name. [onName] receives the entered text. */
+private data class Prompt(val title: String, val initial: String, val confirm: String, val onName: (String) -> Unit)
 
 /** Root of the app, shared by Android and desktop. Opens on Home. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) // BackHandler
@@ -67,30 +82,50 @@ fun App(container: AppContainer) {
     setSingletonImageLoaderFactory { ctx ->
         ImageLoader.Builder(ctx).components { add(KtorNetworkFetcherFactory(httpClient = { container.imageHttp })) }.crossfade(true).build()
     }
-    val stack = remember { mutableStateListOf<Route>(Route.Home) }
-    var actionsFor by remember { mutableStateOf<MusicItem.Song?>(null) }
+    val stacks = remember { Tab.entries.associateWith { tab -> mutableStateListOf(rootOf(tab)) } }
+    var tab by remember { mutableStateOf(Tab.Home) }
+    val stack = stacks.getValue(tab)
+    val library = container.library
     val uiScope = rememberCoroutineScope()
+
     var toast by remember { mutableStateOf<Toast?>(null) }
     fun showToast(message: String, undo: (() -> Unit)? = null) {
         val t = Toast(message, undo, kotlin.random.Random.nextLong())
         toast = t
-        uiScope.launch { kotlinx.coroutines.delay(4_000); if (toast?.id == t.id) toast = null }
+        uiScope.launch { delay(4_000); if (toast?.id == t.id) toast = null }
     }
+    var prompt by remember { mutableStateOf<Prompt?>(null) }
+    var actionsFor by remember { mutableStateOf<MusicItem.Song?>(null) }
+
     val swipePlayNext: (MusicItem) -> Unit = { item ->
-        if (item is MusicItem.Song) { container.playback.playNext(item); showToast("Playing next: ${app.celium.music.ui.home.displayTitle(item)}") }
+        if (item is MusicItem.Song) { container.playback.playNext(item); showToast("Playing next: ${displayTitle(item)}") }
     }
+    val longPress: (MusicItem) -> Unit = { if (it is MusicItem.Song) actionsFor = it }
+    val play: (List<MusicItem.Song>, Int) -> Unit = { songs, start -> container.playback.playAll(songs, start) }
+    fun newPlaylist(thenAdd: MusicItem.Song? = null) {
+        prompt = Prompt("New playlist", "", "Create") { name ->
+            uiScope.launch {
+                val id = library.createPlaylist(name)
+                thenAdd?.let { library.addToPlaylist(id, it) }
+                showToast(if (thenAdd != null) "Added to $name" else "Created $name")
+            }
+        }
+    }
+
     var startLangs by remember { mutableStateOf<List<MusicLanguage>?>(null) }
     var homeKey by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         if (!container.settings.onboardingDone()) {
             startLangs = container.settings.languages(container.region)
-            stack.add(Route.Languages)
+            stacks.getValue(Tab.Home).add(Route.Languages)
         }
     }
-    val longPress: (MusicItem) -> Unit = { if (it is MusicItem.Song) actionsFor = it }
+
     val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
-    val bottomPad = if (nowPlaying != null) Size.nowPlayingBar + Space.l else Space.l
+    val route = stack.last()
+    val fullScreen = route == Route.Player || route == Route.Languages
+    val bottomPad = Size.tabBar + (if (nowPlaying != null) Size.nowPlayingBar + Space.s else Space.xs) + Space.l
     val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
 
     fun open(item: MusicItem) = when (item) {
@@ -102,8 +137,8 @@ fun App(container: AppContainer) {
     }
 
     Box(Modifier.fillMaxSize().background(CeliumColors.Background)) {
-        BackHandler(enabled = stack.size > 1) { stack.removeLast() }
-        when (val route = stack.last()) {
+        BackHandler(enabled = stack.size > 1 || tab != Tab.Home) { if (stack.size > 1) stack.removeLast() else tab = Tab.Home }
+        when (route) {
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
                     codes?.let { container.settings.setLanguages(it) }
@@ -115,49 +150,80 @@ fun App(container: AppContainer) {
             Route.Home -> HomeScreen(
                 viewModel(key = "home$homeKey") { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
-                onOpenSearch = { stack.add(Route.Search) },
+                onOpenSearch = { tab = Tab.Search },
                 onLongPress = longPress,
                 onSwipePlayNext = swipePlayNext,
             )
-            Route.Player -> PlayerScreen(container.playback, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) })
+            Route.Search -> SearchScreen(
+                viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { tab = Tab.Home },
+                contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
+            )
+            Route.Library -> LibraryScreen(
+                library, content, onPlay = play,
+                onOpenPlaylist = { stack.add(Route.LocalPlaylist(it.id)) },
+                onNewPlaylist = { newPlaylist() },
+                onLongPress = longPress,
+                onSwipePlayNext = swipePlayNext,
+                onUnlike = { s -> uiScope.launch { library.setLiked(s, false) }; showToast("Removed from Liked") { uiScope.launch { library.setLiked(s, true) } } },
+                onClearHistory = { uiScope.launch { library.clearHistory() }; showToast("History cleared") },
+            )
+            is Route.LocalPlaylist -> PlaylistScreen(
+                library, route.id, content,
+                onBack = { stack.removeLast() },
+                onPlay = play,
+                onRename = { current -> prompt = Prompt("Rename playlist", current, "Save") { name -> uiScope.launch { library.rename(route.id, name) } } },
+                onDelete = { uiScope.launch { library.delete(route.id) }; stack.removeLast(); showToast("Playlist deleted") },
+                onRemoveTrack = { tracks, i ->
+                    uiScope.launch { library.setTracks(route.id, tracks.filterIndexed { j, _ -> j != i }) }
+                    showToast("Removed from playlist") { uiScope.launch { library.setTracks(route.id, tracks) } }
+                },
+                onLongPress = longPress,
+                onSwipePlayNext = swipePlayNext,
+            )
+            Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) })
             Route.Queue -> QueueScreen(container.playback, onBack = { stack.removeLast() }, contentPadding = content, onRemoved = { msg, undo -> showToast(msg, undo) })
-            Route.Search -> SearchScreen(viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { stack.removeLast() }, contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext)
             Route.Diagnostics -> DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { stack.removeLast() })
             is Route.Browse -> BrowseScreen(
                 viewModel(key = route.ref.toString()) { BrowseViewModel(container.guestBrowse, route.ref, route.title) },
-                onItem = ::open,
-                onPlayAll = { songs, start -> container.playback.playAll(songs, start) },
-                onBack = { stack.removeLast() },
-                contentPadding = content,
-                onLongPress = longPress,
-                onSwipePlayNext = swipePlayNext,
+                onItem = ::open, onPlayAll = play, onBack = { stack.removeLast() },
+                contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
             )
         }
+
+        if (!fullScreen) Column(Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues())) {
+            toast?.let { tst -> ToastBar(tst, onUndo = { tst.undo?.invoke(); toast = null }, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) }
+            nowPlaying?.let { np ->
+                NowPlayingBar(
+                    np,
+                    onOpen = { stack.add(Route.Player) },
+                    onPrevious = container.playback::previous,
+                    onTogglePause = container.playback::togglePause,
+                    onNext = container.playback::next,
+                    modifier = Modifier.padding(horizontal = Space.s),
+                )
+            }
+            TabBar(tab, onSelect = { t -> if (t == tab) stacks.getValue(t).let { s -> while (s.size > 1) s.removeLast() } else tab = t })
+        }
+
         actionsFor?.let { song ->
+            val liked by library.isLiked(song.videoId).collectAsState(false)
+            val playlists by library.playlists.collectAsState(emptyList())
             SongActionsSheet(
-                song,
+                song, liked, playlists,
                 onPlayNext = { container.playback.playNext(song); actionsFor = null; showToast("Playing next") },
                 onAddToQueue = { container.playback.addToQueue(song); actionsFor = null; showToast("Added to queue") },
+                onToggleLike = { uiScope.launch { library.setLiked(song, !liked) }; actionsFor = null; showToast(if (liked) "Removed from Liked" else "Added to Liked") },
+                onAddToPlaylist = { id -> uiScope.launch { library.addToPlaylist(id, song) }; actionsFor = null; showToast("Added to playlist") },
+                onNewPlaylist = { actionsFor = null; newPlaylist(thenAdd = song) },
                 onDismiss = { actionsFor = null },
             )
         }
-        toast?.let { tst ->
-            ToastBar(
-                tst,
-                onUndo = { tst.undo?.invoke(); toast = null },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues())
-                    .padding(start = Space.s, end = Space.s, bottom = if (nowPlaying != null) Size.nowPlayingBar + Space.l else Space.s),
-            )
-        }
-        if (stack.last() != Route.Player) nowPlaying?.let { np ->
-            NowPlayingBar(
-                np,
-                onOpen = { if (stack.last() != Route.Player) stack.add(Route.Player) },
-                onPrevious = container.playback::previous,
-                onTogglePause = container.playback::togglePause,
-                onNext = container.playback::next,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues()).padding(Space.s),
-            )
-        }
+        prompt?.let { p -> TextPrompt(p.title, p.initial, p.confirm, onConfirm = { p.onName(it); prompt = null }, onDismiss = { prompt = null }) }
     }
+}
+
+private fun rootOf(tab: Tab): Route = when (tab) {
+    Tab.Home -> Route.Home
+    Tab.Search -> Route.Search
+    Tab.Library -> Route.Library
 }

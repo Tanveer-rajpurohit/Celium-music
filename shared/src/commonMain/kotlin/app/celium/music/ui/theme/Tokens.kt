@@ -49,6 +49,7 @@ object Size {
     val artist = 120.dp
     val hero = 220.dp
     val nowPlayingBar = 64.dp
+    val tabBar = 56.dp
     val moodTile = 52.dp
 }
 

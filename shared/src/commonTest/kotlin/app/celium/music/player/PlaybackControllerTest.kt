@@ -121,6 +121,18 @@ class PlaybackControllerTest {
         assertEquals(90_000, p.state.value.positionMs)
     }
 
+    @Test fun playEventsRecordCompletionAndSkips() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        val events = mutableListOf<Triple<String, Long, Boolean>>()
+        c.onPlayFinished = { s, _, ms, done, _ -> events += Triple(s.videoId, ms, done) }
+        c.playAll(listOf(song("a", sec = 200), song("b", sec = 200), song("c"))); advanceUntilIdle()
+        p.end(); advanceUntilIdle()                       // a finished
+        p.state.value = p.state.value.copy(positionMs = 10_000)
+        c.next(); advanceUntilIdle()                      // b skipped at 10 s
+        assertEquals(Triple("a", 200_000L, true), events[0])
+        assertEquals(Triple("b", 10_000L, false), events[1])
+    }
+
     @Test fun previousRestartsAfterThreeSeconds() = runTest {
         val p = FakeAudioPlayer(); val c = controller(p)
         c.playAll(listOf(song("a"), song("b")), start = 1); advanceUntilIdle()
