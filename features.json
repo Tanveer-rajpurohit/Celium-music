@@ -5,7 +5,8 @@
     "Work on one feature at a time, highest priority first (P0 > P1 > P2 > P3), lowest id first within a priority.",
     "Only change status to \"passing\" after running every step end to end on each listed platform.",
     "Never edit or delete steps to make a feature pass. If a step is wrong, discuss and record it in PROGRESS.md.",
-    "Platform 'repo' means the check is done on the repository or CI, not in the running app."
+    "Platform 'repo' means the check is done on the repository or CI, not in the running app.",
+    "Record where a feature was checked in verified_on (e.g. linux-desktop, windows, android-14-pixel). Desktop features checked only on Linux still need a Windows spot-check before release."
   ],
   "priorities": {
     "P0": "First usable build: guest playback, default feed, search, player, core UI, errors, a11y",
@@ -28,7 +29,10 @@
         "Run ./gradlew build and verify it succeeds with no warnings treated as errors failing",
         "Verify every dependency version is pinned in gradle/libs.versions.toml"
       ],
-      "status": "passing"
+      "status": "passing",
+      "verified_on": [
+        "repo"
+      ]
     },
     {
       "id": "F002",
@@ -43,7 +47,11 @@
         "Verify a Celium Music window opens showing the Home screen",
         "Close the window and verify the script exits with code 0"
       ],
-      "status": "failing"
+      "status": "passing",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Checked with scripts/desktop-smoke.sh (Xvfb + openbox). Windows not checked yet."
     },
     {
       "id": "F003",
