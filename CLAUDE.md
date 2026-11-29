@@ -20,7 +20,7 @@ Read `SPEC.md` first. Background: `docs/research/RESEARCH.md`.
 - Excluded (see SPEC §9): lossless/Qobuz/JioSaavn add-ons, Spotify audio streaming, reporting plays to YouTube, video, backend servers.
 - No AI slop (research §1): no filler copy, no fake features or numbers, no silent `catch`, no code you can't explain, no unused deps.
 - Errors say what failed and what to do. Every list has an empty state.
-- Commits end with the attribution lines given by the session. No model names in code or commits.
+- Commit author is Tanveer-rajpurohit and committer is Claude (repo git config `author.*` / `user.*`), so GitHub shows both and commits stay Verified. End messages with the session's Co-Authored-By/Claude-Session lines. No model names in code.
 
 ## Commands
 ```
