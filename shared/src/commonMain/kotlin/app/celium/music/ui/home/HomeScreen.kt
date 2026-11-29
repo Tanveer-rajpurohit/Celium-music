@@ -42,6 +42,7 @@ import app.celium.music.sources.ytmusic.MusicItem
 import app.celium.music.sources.ytmusic.TitleCleaner
 import app.celium.music.ui.components.ActionButton
 import app.celium.music.ui.components.Artwork
+import app.celium.music.ui.components.SwipeRow
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
 import app.celium.music.ui.theme.Radius
@@ -58,6 +59,7 @@ fun HomeScreen(
     onOpenDiagnostics: (() -> Unit)? = null,
     onOpenSearch: () -> Unit = {},
     onLongPress: ((MusicItem) -> Unit)? = null,
+    onSwipePlayNext: ((MusicItem) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LazyColumn(modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.l)) {
@@ -76,7 +78,7 @@ fun HomeScreen(
         items(state.shelves, key = { it.id }) { shelf ->
             when (shelf.kind) {
                 FeedKind.Hero -> Hero(shelf.items.first(), onItem)
-                FeedKind.QuickPicks -> QuickPicks(shelf, onItem, onLongPress)
+                FeedKind.QuickPicks -> QuickPicks(shelf, onItem, onLongPress, onSwipePlayNext)
                 FeedKind.Moods -> Moods(shelf, onItem)
                 FeedKind.TopArtists -> Carousel(shelf, onItem, circle = true)
                 else -> Carousel(shelf, onItem)
@@ -108,20 +110,37 @@ private fun Hero(item: MusicItem, onItem: (MusicItem) -> Unit) {
 
 /** Dense grid: 4 rows, scrolling sideways in columns (like Apple/YouTube Music quick picks). */
 @Composable
-private fun QuickPicks(shelf: FeedShelf, onItem: (MusicItem) -> Unit, onLongPress: ((MusicItem) -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+private fun QuickPicks(shelf: FeedShelf, onItem: (MusicItem) -> Unit, onLongPress: ((MusicItem) -> Unit)?, onSwipe: ((MusicItem) -> Unit)?) = Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
     ShelfTitle(shelf.title)
     LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         items(shelf.items.chunked(4)) { column ->
             Column(Modifier.width(Size.cardWide), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                column.forEach { SongRow(it, onItem, onLongPress = onLongPress) }
+                column.forEach { SongRow(it, onItem, onLongPress = onLongPress, onSwipeRight = onSwipe) }
             }
         }
     }
 }
 
+@Composable
+fun SongRow(
+    item: MusicItem,
+    onItem: (MusicItem) -> Unit,
+    index: Int? = null,
+    onLongPress: ((MusicItem) -> Unit)? = null,
+    onSwipeRight: ((MusicItem) -> Unit)? = null,
+    onSwipeLeft: (() -> Unit)? = null,
+    leftLabel: String = "Remove",
+) {
+    SwipeRow(
+        onSwipeRight = if (item is MusicItem.Song) onSwipeRight?.let { { it(item) } } else null,
+        onSwipeLeft = onSwipeLeft,
+        leftLabel = leftLabel,
+    ) { SongRowContent(item, onItem, index, onLongPress) }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun SongRow(item: MusicItem, onItem: (MusicItem) -> Unit, index: Int? = null, onLongPress: ((MusicItem) -> Unit)? = null) {
+private fun SongRowContent(item: MusicItem, onItem: (MusicItem) -> Unit, index: Int?, onLongPress: ((MusicItem) -> Unit)?) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.s))
             .combinedClickable(role = Role.Button, onLongClick = onLongPress?.let { { it(item) } }) { onItem(item) }

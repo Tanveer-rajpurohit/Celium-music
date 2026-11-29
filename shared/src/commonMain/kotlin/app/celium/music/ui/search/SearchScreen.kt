@@ -97,7 +97,14 @@ class SearchViewModel(private val browse: GuestBrowse) : ViewModel() {
 }
 
 @Composable
-fun SearchScreen(vm: SearchViewModel, onItem: (MusicItem) -> Unit, onBack: () -> Unit, contentPadding: PaddingValues, onLongPress: ((MusicItem) -> Unit)? = null) {
+fun SearchScreen(
+    vm: SearchViewModel,
+    onItem: (MusicItem) -> Unit,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+    onLongPress: ((MusicItem) -> Unit)? = null,
+    onSwipePlayNext: ((MusicItem) -> Unit)? = null,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -132,7 +139,7 @@ fun SearchScreen(vm: SearchViewModel, onItem: (MusicItem) -> Unit, onBack: () ->
         }
         state.shelves.forEach { shelf ->
             if (shelf.title.isNotBlank()) item { BasicText(shelf.title, Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Headline) }
-            items(shelf.items, key = { shelf.title + it.key }) { Row(Modifier.padding(horizontal = Space.m)) { SongRow(it, onItem, onLongPress = onLongPress) } }
+            items(shelf.items, key = { shelf.title + it.key }) { Row(Modifier.padding(horizontal = Space.m)) { SongRow(it, onItem, onLongPress = onLongPress, onSwipeRight = onSwipePlayNext) } }
         }
     }
 }

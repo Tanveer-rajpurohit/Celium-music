@@ -39,6 +39,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import app.celium.music.sources.ytmusic.MusicLanguage
 import app.celium.music.ui.components.SongActionsSheet
+import app.celium.music.ui.components.Toast
+import app.celium.music.ui.components.ToastBar
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.celium.music.ui.search.SearchScreen
@@ -66,6 +68,15 @@ fun App(container: AppContainer) {
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
     var actionsFor by remember { mutableStateOf<MusicItem.Song?>(null) }
     val uiScope = rememberCoroutineScope()
+    var toast by remember { mutableStateOf<Toast?>(null) }
+    fun showToast(message: String, undo: (() -> Unit)? = null) {
+        val t = Toast(message, undo, kotlin.random.Random.nextLong())
+        toast = t
+        uiScope.launch { kotlinx.coroutines.delay(4_000); if (toast?.id == t.id) toast = null }
+    }
+    val swipePlayNext: (MusicItem) -> Unit = { item ->
+        if (item is MusicItem.Song) { container.playback.playNext(item); showToast("Playing next: ${app.celium.music.ui.home.displayTitle(item)}") }
+    }
     var startLangs by remember { mutableStateOf<List<MusicLanguage>?>(null) }
     var homeKey by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
@@ -104,9 +115,10 @@ fun App(container: AppContainer) {
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
                 onOpenSearch = { stack.add(Route.Search) },
                 onLongPress = longPress,
+                onSwipePlayNext = swipePlayNext,
             )
-            Route.Queue -> QueueScreen(container.playback, onBack = { stack.removeLast() }, contentPadding = content)
-            Route.Search -> SearchScreen(viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { stack.removeLast() }, contentPadding = content, onLongPress = longPress)
+            Route.Queue -> QueueScreen(container.playback, onBack = { stack.removeLast() }, contentPadding = content, onRemoved = { msg, undo -> showToast(msg, undo) })
+            Route.Search -> SearchScreen(viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { stack.removeLast() }, contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext)
             Route.Diagnostics -> DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { stack.removeLast() })
             is Route.Browse -> BrowseScreen(
                 viewModel(key = route.ref.toString()) { BrowseViewModel(container.guestBrowse, route.ref, route.title) },
@@ -115,14 +127,23 @@ fun App(container: AppContainer) {
                 onBack = { stack.removeLast() },
                 contentPadding = content,
                 onLongPress = longPress,
+                onSwipePlayNext = swipePlayNext,
             )
         }
         actionsFor?.let { song ->
             SongActionsSheet(
                 song,
-                onPlayNext = { container.playback.playNext(song); actionsFor = null },
-                onAddToQueue = { container.playback.addToQueue(song); actionsFor = null },
+                onPlayNext = { container.playback.playNext(song); actionsFor = null; showToast("Playing next") },
+                onAddToQueue = { container.playback.addToQueue(song); actionsFor = null; showToast("Added to queue") },
                 onDismiss = { actionsFor = null },
+            )
+        }
+        toast?.let { tst ->
+            ToastBar(
+                tst,
+                onUndo = { tst.undo?.invoke(); toast = null },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues())
+                    .padding(start = Space.s, end = Space.s, bottom = if (nowPlaying != null) Size.nowPlayingBar + Space.l else Space.s),
             )
         }
         nowPlaying?.let { np ->

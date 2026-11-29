@@ -72,6 +72,7 @@ fun BrowseScreen(
     onBack: () -> Unit,
     contentPadding: PaddingValues,
     onLongPress: ((MusicItem) -> Unit)? = null,
+    onSwipePlayNext: ((MusicItem) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val page = state.page
@@ -105,6 +106,7 @@ fun BrowseScreen(
                         onItem = { if (inList) onPlayAll(songs, songs.indexOf(item).coerceAtLeast(0)) else onItem(it) },
                         index = if (inList) i + 1 else null,
                         onLongPress = onLongPress,
+                        onSwipeRight = onSwipePlayNext,
                     )
                 }
             }

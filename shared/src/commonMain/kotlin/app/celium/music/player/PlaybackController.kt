@@ -135,7 +135,15 @@ class PlaybackController(
         startCurrent()
     }
 
-    fun remove(entryId: Long) = session.update { it.copy(queue = it.queue.remove(entryId)) }
+    /** Removes an upcoming song and returns an undo action, or null if nothing was removed. */
+    fun remove(entryId: Long): (() -> Unit)? {
+        val q = queue
+        val at = q.entries.indexOfFirst { it.id == entryId }
+        if (at < 0 || at == q.index) return null
+        val entry = q.entries[at]
+        session.update { it.copy(queue = it.queue.remove(entryId)) }
+        return { session.update { it.copy(queue = it.queue.restoreEntry(entry, at)) } }
+    }
     fun move(entryId: Long, to: Int) = session.update { it.copy(queue = it.queue.move(entryId, to)) }
     fun setRepeat(mode: RepeatMode) = session.update { it.copy(queue = it.queue.withRepeat(mode)) }
     fun setShuffle(on: Boolean) = session.update { it.copy(queue = it.queue.setShuffle(on)) }

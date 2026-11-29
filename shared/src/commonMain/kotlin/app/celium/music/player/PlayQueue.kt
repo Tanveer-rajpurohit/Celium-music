@@ -53,6 +53,14 @@ data class PlayQueue(
         return copy(entries = entries.filterNot { it.id == id }, index = newIndex, unshuffled = unshuffled?.filterNot { it.id == id })
     }
 
+    /** Puts a removed entry back where it was (Undo). */
+    fun restoreEntry(entry: QueueEntry, at: Int): PlayQueue {
+        if (entries.any { it.id == entry.id }) return this
+        val pos = at.coerceIn(0, entries.size)
+        val list = entries.toMutableList().apply { add(pos, entry) }
+        return copy(entries = list, index = if (pos <= index) index + 1 else index)
+    }
+
     /** Move an upcoming entry to position [to] (absolute index). The current song stays current. */
     fun move(id: Long, to: Int): PlayQueue {
         val from = entries.indexOfFirst { it.id == id }

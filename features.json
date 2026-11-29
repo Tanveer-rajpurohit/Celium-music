@@ -1972,7 +1972,11 @@
         "Verify swipe-left is not offered where removing makes no sense (Home feed, search results)",
         "With TalkBack on, verify the same actions are available as accessibility actions without swiping"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "SwipeRow: right = Play next (Home quick picks, search, album/playlist lists), left = Remove with Undo (queue). Same actions as accessibility custom actions. Desktop drag checked; phone swipe + TalkBack check pending. Local playlists come with Library."
     }
   ]
 }

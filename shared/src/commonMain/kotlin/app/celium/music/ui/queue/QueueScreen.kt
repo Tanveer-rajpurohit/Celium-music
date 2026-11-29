@@ -31,7 +31,7 @@ import app.celium.music.ui.theme.Space
 
 /** Queue: now playing + up next (F020). Drag to reorder comes with the full player (F023). */
 @Composable
-fun QueueScreen(playback: PlaybackController, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun QueueScreen(playback: PlaybackController, onBack: () -> Unit, contentPadding: PaddingValues, onRemoved: (String, () -> Unit) -> Unit = { _, _ -> }) {
     val np by playback.nowPlaying.collectAsStateWithLifecycle()
     val queue = np?.queue
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -65,9 +65,10 @@ fun QueueScreen(playback: PlaybackController, onBack: () -> Unit, contentPadding
         if (queue.upNext.isEmpty()) item { BasicText("Similar songs will play when this one ends.", Modifier.padding(horizontal = Space.m), style = CeliumType.Caption) }
         items(queue.upNext, key = { it.id }) { e ->
             Row(Modifier.padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f)) { SongRow(e.song, onItem = { playback.jumpTo(e.id) }) }
+                val remove = { playback.remove(e.id)?.let { undo -> onRemoved("Removed from queue", undo) }; Unit }
+                Row(Modifier.weight(1f)) { SongRow(e.song, onItem = { playback.jumpTo(e.id) }, onSwipeLeft = remove) }
                 if (e.origin == QueueOrigin.Autoplay) BasicText("Autoplay", Modifier.padding(horizontal = Space.s), style = CeliumType.Caption)
-                ActionButton("Remove") { playback.remove(e.id) }
+                ActionButton("Remove", onClick = remove)
             }
         }
     }

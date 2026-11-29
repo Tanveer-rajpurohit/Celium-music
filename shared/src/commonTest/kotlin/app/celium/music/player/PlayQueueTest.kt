@@ -28,6 +28,17 @@ class PlayQueueTest {
         assertEquals(q, q.remove(q.current!!.id)) // can't remove the playing song
     }
 
+    @Test fun undoRemovePutsEntryBack() {
+        val q = abc.copy(index = 1)
+        val removed = q.entries[2]
+        val after = q.remove(removed.id).restoreEntry(removed, 2)
+        assertEquals(listOf("a", "b", "c"), after.ids())
+        assertEquals("b", after.current?.song?.videoId)
+        val first = q.entries[0]
+        val back = q.remove(first.id).restoreEntry(first, 0)
+        assertEquals("b", back.current?.song?.videoId, "index shifts back when restoring before current")
+    }
+
     @Test fun moveReorders() {
         val q = abc.move(abc.entries[2].id, 1)
         assertEquals(listOf("a", "c", "b"), q.ids())
