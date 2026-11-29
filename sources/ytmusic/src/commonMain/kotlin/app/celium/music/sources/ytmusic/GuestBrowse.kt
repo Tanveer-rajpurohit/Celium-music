@@ -26,6 +26,9 @@ private data class NextBody(
 )
 
 @Serializable
+private data class SuggestBody(val context: GuestContext, val input: String)
+
+@Serializable
 private data class SearchBody(val context: GuestContext, val query: String, val params: String? = null)
 
 /**
@@ -50,6 +53,13 @@ class GuestBrowse(
         return BrowseParser.parsePage(post("search", visitor, body))
     }
 
+    /** Live search suggestions while typing (F036). */
+    suspend fun suggestions(input: String): List<String> {
+        val visitor = sessions.current().visitorData
+        val body = GuestJson.encodeToString(SuggestBody.serializer(), SuggestBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), input))
+        return parseSuggestions(post("music/get_search_suggestions", visitor, body))
+    }
+
     /** "Up next" radio for a song (guest). Used for autoplay when the queue ends (F021). */
     suspend fun radio(videoId: String): List<MusicItem.Song> {
         val visitor = sessions.current().visitorData
@@ -71,3 +81,9 @@ class GuestBrowse(
         return res.bodyAsText()
     }
 }
+
+/** Text suggestions from a get_search_suggestions response. */
+fun parseSuggestions(json: String): List<String> =
+    GuestJson.parseToJsonElement(json)["contents"].arr.flatMap { it["searchSuggestionsSectionRenderer"]["contents"].arr }
+        .mapNotNull { it["searchSuggestionRenderer"]["suggestion"].runsText() }
+        .distinct()

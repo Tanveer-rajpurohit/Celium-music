@@ -205,7 +205,7 @@ private fun AppContent(container: AppContainer) {
                 onPlayAll = { songs -> container.playback.playAll(songs, 0, app.celium.music.player.QueueOrigin.Album) },
             )
             Route.Search -> SearchScreen(
-                viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { tab = Tab.Home },
+                viewModel { SearchViewModel(container.guestBrowse, container.settings) }, onItem = ::open, onBack = { tab = Tab.Home },
                 contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
             )
             Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { homeKey++ }, onToast = { showToast(it) },

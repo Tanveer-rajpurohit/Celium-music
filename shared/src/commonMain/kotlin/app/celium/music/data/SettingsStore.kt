@@ -34,6 +34,12 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
     suspend fun favouriteArtists(): List<String> = get(FAV_ARTISTS)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
     suspend fun setFavouriteArtists(names: List<String>) = put(FAV_ARTISTS, names.joinToString("\n"))
 
+    /** Recent searches, newest first, max 10 (F037). */
+    suspend fun recentSearches(): List<String> = get(RECENT)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    suspend fun addRecentSearch(q: String) = put(RECENT, (listOf(q) + recentSearches().filterNot { it.equals(q, true) }).take(10).joinToString("\n"))
+    suspend fun removeRecentSearch(q: String) = put(RECENT, recentSearches().filterNot { it == q }.joinToString("\n"))
+    suspend fun clearRecentSearches() = put(RECENT, "")
+
     suspend fun regionOverride(): String? = get(REGION)
     suspend fun setRegion(code: String?) = put(REGION, code.orEmpty())
 
@@ -58,6 +64,7 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
         const val ONBOARDING_DONE = "onboarding_done"
         const val LANGUAGES = "languages"
         const val REGION = "region"
+        const val RECENT = "recent_searches"
         const val FAV_ARTISTS = "favourite_artists"
         const val QUALITY_WIFI = "quality_wifi"
         const val QUALITY_MOBILE = "quality_mobile"
