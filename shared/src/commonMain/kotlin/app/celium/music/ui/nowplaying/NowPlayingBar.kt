@@ -2,6 +2,8 @@ package app.celium.music.ui.nowplaying
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,13 +44,20 @@ fun NowPlayingBar(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(CeliumColors.SurfaceRaised)) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(CeliumColors.SurfaceRaised)
+            // Swipe up to open the full player.
+            .pointerInput(Unit) {
+                var total = 0f
+                detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total < -60f) onOpen() }) { _, dy -> total += dy }
+            },
+    ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Size.nowPlayingBar).padding(Space.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { contentDescription = "Now playing ${displayTitle(np.song)}. Open queue" },
+                Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { contentDescription = "Now playing ${displayTitle(np.song)}. Open player" },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Artwork(np.song.thumbnailUrl, Modifier.size(Size.thumbSmall), sizePx = 144)
@@ -57,6 +66,7 @@ fun NowPlayingBar(
                     val line = when {
                         np.error != null -> np.error
                         np.resolving -> "Loading…"
+                        np.restored -> "Paused · tap ▶ to resume"
                         np.player.status == PlaybackStatus.Buffering -> "Buffering…"
                         else -> np.song.artistLine
                     }

@@ -33,6 +33,7 @@ import app.celium.music.ui.home.HomeScreen
 import app.celium.music.ui.home.HomeViewModel
 import app.celium.music.ui.nowplaying.NowPlayingBar
 import app.celium.music.ui.queue.QueueScreen
+import app.celium.music.ui.player.PlayerScreen
 import app.celium.music.ui.onboarding.LanguageScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +56,7 @@ private sealed interface Route {
     data object Search : Route
     data object Queue : Route
     data object Languages : Route
+    data object Player : Route
     data class Browse(val ref: BrowseRef, val title: String) : Route
 }
 
@@ -117,6 +119,7 @@ fun App(container: AppContainer) {
                 onLongPress = longPress,
                 onSwipePlayNext = swipePlayNext,
             )
+            Route.Player -> PlayerScreen(container.playback, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) })
             Route.Queue -> QueueScreen(container.playback, onBack = { stack.removeLast() }, contentPadding = content, onRemoved = { msg, undo -> showToast(msg, undo) })
             Route.Search -> SearchScreen(viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { stack.removeLast() }, contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext)
             Route.Diagnostics -> DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { stack.removeLast() })
@@ -146,10 +149,10 @@ fun App(container: AppContainer) {
                     .padding(start = Space.s, end = Space.s, bottom = if (nowPlaying != null) Size.nowPlayingBar + Space.l else Space.s),
             )
         }
-        nowPlaying?.let { np ->
+        if (stack.last() != Route.Player) nowPlaying?.let { np ->
             NowPlayingBar(
                 np,
-                onOpen = { if (stack.last() != Route.Queue) stack.add(Route.Queue) },
+                onOpen = { if (stack.last() != Route.Player) stack.add(Route.Player) },
                 onPrevious = container.playback::previous,
                 onTogglePause = container.playback::togglePause,
                 onNext = container.playback::next,

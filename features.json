@@ -411,7 +411,11 @@
         "Drag it up and verify it follows the finger into the full player with a shared art transition",
         "Drag down and verify it collapses"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Full player: art, title, seek bar (tap/drag, a11y setProgress), times, prev/play/next, shuffle, repeat, queue. Opens by tapping or swiping up on the bar, closes by swiping down. Wide layout side by side. Shared-element art animation comes in the design pass."
     },
     {
       "id": "F024",
