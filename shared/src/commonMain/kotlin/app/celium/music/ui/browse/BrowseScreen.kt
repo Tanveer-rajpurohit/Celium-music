@@ -65,7 +65,14 @@ class BrowseViewModel(private val browse: GuestBrowse, private val ref: BrowseRe
 }
 
 @Composable
-fun BrowseScreen(vm: BrowseViewModel, onItem: (MusicItem) -> Unit, onPlayAll: (List<MusicItem.Song>) -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
+fun BrowseScreen(
+    vm: BrowseViewModel,
+    onItem: (MusicItem) -> Unit,
+    onPlayAll: (List<MusicItem.Song>, Int) -> Unit,
+    onBack: () -> Unit,
+    contentPadding: PaddingValues,
+    onLongPress: ((MusicItem) -> Unit)? = null,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val page = state.page
     val songs = page?.shelves?.filter { it.layout == ShelfLayout.List }?.flatMap { it.items }?.filterIsInstance<MusicItem.Song>().orEmpty()
@@ -78,7 +85,8 @@ fun BrowseScreen(vm: BrowseViewModel, onItem: (MusicItem) -> Unit, onPlayAll: (L
                     BasicText(page?.title ?: state.title, Modifier.semantics { heading() }, style = CeliumType.Title, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     page?.subtitle?.let { BasicText(it, style = CeliumType.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     if (songs.isNotEmpty()) Row(Modifier.padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        ActionButton("Play") { onPlayAll(songs) }
+                        ActionButton("Play") { onPlayAll(songs, 0) }
+                        ActionButton("Shuffle") { onPlayAll(songs.shuffled(), 0) }
                     }
                 }
             }
@@ -90,7 +98,14 @@ fun BrowseScreen(vm: BrowseViewModel, onItem: (MusicItem) -> Unit, onPlayAll: (L
             if (shelf.title.isNotBlank()) item { BasicText(shelf.title, Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Headline) }
             itemsIndexed(shelf.items) { i, item ->
                 Row(Modifier.padding(horizontal = Space.m)) {
-                    SongRow(item, onItem, index = if (shelf.layout == ShelfLayout.List && item is MusicItem.Song) i + 1 else null)
+                    val inList = shelf.layout == ShelfLayout.List && item is MusicItem.Song
+                    SongRow(
+                        item,
+                        // In an album/playlist, tapping a song plays the list from that song.
+                        onItem = { if (inList) onPlayAll(songs, songs.indexOf(item).coerceAtLeast(0)) else onItem(it) },
+                        index = if (inList) i + 1 else null,
+                        onLongPress = onLongPress,
+                    )
                 }
             }
         }

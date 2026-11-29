@@ -9,6 +9,19 @@ Newest session first. Each entry: what changed, what's verified, what's next, bl
 
 ---
 
+## 2026-11-29: Session 2 (continued: queue + background playback, APK 0.3.0)
+**Done**
+- `PlayQueue` (immutable): start/playNext/add/remove/move/jump, repeat off/all/one, shuffle that keeps the current song and can be undone. 8 tests.
+- `PlaybackController`: queue-driven playback, stream cache with expiry, early lookup of the next song, skips songs that can't play, autoplay radio when the queue ends (filtered: no podcasts, >10 min mixes, jukebox/mashup, duplicates; max 2 same artist in a row). 7 tests (the tests use their own scope because `advanceUntilIdle()` ignores `backgroundScope`).
+- `RadioParser` + `GuestBrowse.radio()` (guest `next` endpoint, RDAMVM playlist). Fixture `radio_next.json`.
+- Android: `PlaybackService` (Media3 MediaSessionService). One app-wide ExoPlayer with audio focus, pause on headphone unplug, network wake lock. The session's ForwardingPlayer sends Next/Previous to our queue.
+- UI: now-playing bar with ⏮ ⏯ ⏭ and progress; Queue screen (shuffle, repeat, jump, remove); long-press → Play next / Add to queue; album/playlist tap plays from that song; Shuffle button on lists.
+- APK 0.3.0 sent.
+
+**Needs phone check:** background play with the screen off, notification/lock-screen buttons, autoplay quality on a home network.
+
+---
+
 ## 2026-11-29: Session 2 (continued: default feed + search, APK 0.2.0)
 **Done**
 - `BrowseParser`: lenient InnerTube parser (carousels, lists, grids, playlists, search cards/sections, mood buttons). Drops podcasts, episodes and user profiles. Tested on 6 recorded guest responses in `sources/ytmusic/src/desktopTest/resources/fixtures/`.

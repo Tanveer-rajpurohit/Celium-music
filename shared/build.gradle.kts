@@ -47,6 +47,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.media3.exoplayer)
             implementation(libs.media3.datasource)
+            api(libs.media3.session)
         }
         val desktopMain by getting {
             dependencies {

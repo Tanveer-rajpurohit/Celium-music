@@ -9,7 +9,9 @@ class UnavailableAudioPlayer : AudioPlayer {
     override val state: StateFlow<PlayerState> = MutableStateFlow(PlayerState())
     override val isAvailable = false
     override val unavailableReason = "Desktop audio isn't built yet (feature F018, VLC player). Stream lookup still works."
-    override fun play(stream: ResolvedStream) = Unit
+    override fun setListener(listener: PlayerListener) = Unit
+    override fun play(stream: ResolvedStream, meta: TrackMeta) = Unit
+    override fun seekTo(positionMs: Long) = Unit
     override fun pause() = Unit
     override fun resume() = Unit
     override fun stop() = Unit

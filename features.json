@@ -246,7 +246,8 @@
         "Verify no new player request is sent (cached URL used)",
         "Set the device clock past expiresAt and verify a fresh URL is resolved"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "This song needs sign-in / Couldn't play shown, queue moves on after 2.5 s (PlaybackControllerTest.failingSongIsSkipped). Needs device check."
     },
     {
       "id": "F014",
@@ -262,7 +263,8 @@
         "Verify the next track's stream is resolved and its first chunk buffered during the current song",
         "Tap Next and verify audio starts in under 300 ms"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "In-memory StreamCache until expire (minus 5 min). Next/back reuse it (test nextIsPrefetched). Needs device check; DB persistence later."
     },
     {
       "id": "F015",
@@ -278,7 +280,8 @@
         "Verify the message 'This song needs sign-in' appears and the queue moves on",
         "Verify no account credentials were used"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Next song resolved while the current one plays (test). Device check for <300 ms start."
     },
     {
       "id": "F016",
@@ -307,7 +310,8 @@
         "Verify playback continues and the lock screen shows art, title, play/pause, next, previous",
         "Use the notification controls and verify they work"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Media3 MediaSessionService + notification/lock-screen controls (Next/Previous routed to our queue). Needs phone check."
     },
     {
       "id": "F018",
@@ -339,7 +343,8 @@
         "Drag the seek bar and verify audio jumps",
         "Verify Previous restarts the song after 3 s, otherwise goes to the previous track"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Play/pause/seek(next,prev)/restart-after-3s built and unit tested. Seek bar drag UI comes with the full player (F023)."
     },
     {
       "id": "F020",
@@ -355,7 +360,8 @@
         "Choose Add to queue and verify it's at the end",
         "Drag to reorder and swipe to remove, then verify playback order follows"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Queue screen: play next, add to queue (long-press), remove, jump. Drag-to-reorder not built yet (PlayQueue.move exists)."
     },
     {
       "id": "F021",
@@ -371,7 +377,8 @@
         "Let it finish and verify similar songs keep playing (guest radio)",
         "Verify no duplicate songs appear in the next 20"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Radio from guest 'next' endpoint appended when the queue ends; skips podcasts, >10 min mixes, jukebox/mashup, already-queued songs (tests)."
     },
     {
       "id": "F022",
@@ -387,7 +394,8 @@
         "Set Repeat one and verify the song loops",
         "Set Repeat all and verify the queue restarts"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Shuffle keeps current song; repeat off/all/one (PlayQueueTest). Toggles on the Queue screen."
     },
     {
       "id": "F023",

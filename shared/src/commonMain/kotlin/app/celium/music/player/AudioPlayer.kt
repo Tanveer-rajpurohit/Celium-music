@@ -13,15 +13,27 @@ data class PlayerState(
     val title: String? = null,
 )
 
-/** Platform audio output. Android: Media3 ExoPlayer. Desktop: VLCj (F018). */
+/** Shown in the system media controls (notification, lock screen, OS media overlay). */
+data class TrackMeta(val title: String, val artist: String, val artworkUrl: String?)
+
+/** Events from the platform player and its system media controls, handled by [PlaybackController]. */
+interface PlayerListener {
+    fun onEnded()
+    fun onNext()
+    fun onPrevious()
+}
+
+/** Platform audio output. Android: Media3 ExoPlayer in a MediaSessionService. Desktop: VLCj (F018). */
 interface AudioPlayer {
     val state: StateFlow<PlayerState>
     /** False where playback isn't built yet; [unavailableReason] explains why. */
     val isAvailable: Boolean
     val unavailableReason: String? get() = null
-    fun play(stream: ResolvedStream)
+    fun setListener(listener: PlayerListener)
+    fun play(stream: ResolvedStream, meta: TrackMeta)
     fun pause()
     fun resume()
+    fun seekTo(positionMs: Long)
     fun stop()
     fun release()
 }

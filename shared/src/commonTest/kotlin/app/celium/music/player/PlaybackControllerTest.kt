@@ -1,0 +1,115 @@
+package app.celium.music.player
+
+import app.celium.music.sources.ytmusic.ArtistRef
+import app.celium.music.sources.ytmusic.MusicItem
+import app.celium.music.sources.ytmusic.ResolveResult
+import app.celium.music.sources.ytmusic.ResolvedStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class FakeAudioPlayer : AudioPlayer {
+    override val state = MutableStateFlow(PlayerState())
+    override val isAvailable = true
+    val played = mutableListOf<String>()
+    private var boundListener: PlayerListener? = null
+    val listener: PlayerListener? get() = boundListener
+    override fun setListener(listener: PlayerListener) { boundListener = listener }
+    override fun play(stream: ResolvedStream, meta: TrackMeta) { played += stream.videoId; state.value = PlayerState(PlaybackStatus.Playing) }
+    override fun pause() { state.value = state.value.copy(status = PlaybackStatus.Paused) }
+    override fun resume() { state.value = state.value.copy(status = PlaybackStatus.Playing) }
+    override fun seekTo(positionMs: Long) { state.value = state.value.copy(positionMs = positionMs) }
+    override fun stop() { state.value = PlayerState() }
+    override fun release() = Unit
+    fun end() = listener!!.onEnded()
+}
+
+class PlaybackControllerTest {
+    private fun song(id: String, artist: String = "A$id", sec: Int = 200) = MusicItem.Song(id, "Song $id", listOf(ArtistRef(artist, null)), durationSec = sec, thumbnailUrl = null)
+    private fun stream(id: String) = ResolvedStream(id, "https://x/$id", 251, "audio/webm", 140000, "VISIONOS", emptyMap(), Long.MAX_VALUE, null, null, null)
+
+    private val resolveCalls = mutableListOf<String>()
+    private var failing = setOf<String>()
+    private var radioSongs = listOf(song("r1"), song("r2"), song("r3", sec = 3600), song("r4"))
+
+    private fun TestScope.controller(player: FakeAudioPlayer) = PlaybackController(
+        resolve = { id -> resolveCalls += id; if (id in failing) ResolveResult.Failure(false, emptyList()) else ResolveResult.Success(stream(id), emptyList()) },
+        radio = { radioSongs },
+        player = player,
+        // Not backgroundScope: advanceUntilIdle() doesn't wait for background work.
+        scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+        now = { 0L },
+        skipDelayMs = 10,
+    )
+
+    @Test fun playsAndAdvancesOnEnd() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.playAll(listOf(song("a"), song("b")))
+        advanceUntilIdle()
+        p.end(); advanceUntilIdle()
+        assertEquals(listOf("a", "b"), p.played)
+    }
+
+    @Test fun nextIsPrefetched() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.playAll(listOf(song("a"), song("b")))
+        advanceUntilIdle()
+        assertTrue("b" in resolveCalls, "next song should be resolved early")
+        val before = resolveCalls.size
+        c.next(); advanceUntilIdle()
+        assertEquals(before, resolveCalls.size, "Next used the cached stream")
+        assertEquals(listOf("a", "b"), p.played)
+    }
+
+    @Test fun failingSongIsSkipped() = runTest {
+        failing = setOf("b")
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.playAll(listOf(song("a"), song("b"), song("c")))
+        advanceUntilIdle()
+        p.end(); advanceUntilIdle()
+        assertEquals(listOf("a", "c"), p.played)
+    }
+
+    @Test fun autoplayContinuesWithFilteredRadio() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.play(song("a"))
+        advanceUntilIdle()
+        val upNext = c.queue.upNext.map { it.song.videoId }
+        assertEquals(listOf("r1", "r2", "r4"), upNext, "hour-long r3 skipped")
+        assertTrue(c.queue.upNext.all { it.origin == QueueOrigin.Autoplay })
+        p.end(); advanceUntilIdle()
+        assertEquals("r1", p.played.last())
+    }
+
+    @Test fun autoplayDoesNotRepeatQueuedSongs() = runTest {
+        radioSongs = listOf(song("a"), song("r1"), song("r1"))
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.play(song("a")); advanceUntilIdle()
+        assertEquals(listOf("r1"), c.queue.upNext.map { it.song.videoId })
+    }
+
+    @Test fun previousRestartsAfterThreeSeconds() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.playAll(listOf(song("a"), song("b")), start = 1); advanceUntilIdle()
+        p.state.value = p.state.value.copy(positionMs = 10_000)
+        c.previous(); advanceUntilIdle()
+        assertEquals(0, p.state.value.positionMs)
+        assertEquals("b", c.queue.current?.song?.videoId)
+        c.previous(); advanceUntilIdle()
+        assertEquals("a", c.queue.current?.song?.videoId)
+    }
+
+    @Test fun notificationButtonsDrivePlayback() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.playAll(listOf(song("a"), song("b"))); advanceUntilIdle()
+        p.listener!!.onNext(); advanceUntilIdle()
+        assertEquals("b", c.queue.current?.song?.videoId)
+    }
+}

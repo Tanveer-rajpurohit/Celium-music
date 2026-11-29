@@ -1,72 +1,220 @@
 package app.celium.music.player
 
+import app.celium.music.sources.ytmusic.DefaultFeed
 import app.celium.music.sources.ytmusic.MusicItem
-import app.celium.music.sources.ytmusic.Redact
+import app.celium.music.sources.ytmusic.RadioParser
 import app.celium.music.sources.ytmusic.ResolveResult
-import app.celium.music.sources.ytmusic.StreamResolver
+import app.celium.music.sources.ytmusic.ResolvedStream
+import app.celium.music.sources.ytmusic.TitleCleaner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
-/** What the now-playing bar shows. */
+/** What the now-playing bar and player screen show. */
 data class NowPlaying(
     val song: MusicItem.Song,
     val resolving: Boolean,
     val player: PlayerState,
     val error: String? = null,
+    val queue: PlayQueue,
 )
 
+private data class Session(val queue: PlayQueue = PlayQueue(), val resolving: Boolean = false, val error: String? = null)
+
 /**
- * Plays a song: resolves its stream as a guest, then hands it to the platform player.
- * Queue, next/previous and autoplay come with F019–F021.
+ * Owns the queue and drives the platform player (F019–F022):
+ * resolves each song as a guest (cached, F014), looks up the next one early (F015), moves on when a
+ * song ends or can't play (F013), and keeps playing radio when the queue runs out (F021).
  */
 class PlaybackController(
-    private val resolver: StreamResolver,
+    private val resolve: suspend (String) -> ResolveResult,
+    private val radio: suspend (String) -> List<MusicItem.Song>,
     private val player: AudioPlayer,
     private val scope: CoroutineScope,
-) {
-    private val current = MutableStateFlow<Triple<MusicItem.Song, Boolean, String?>?>(null)
-    private var job: Job? = null
+    now: () -> Long,
+    /** Pause before skipping a song that can't play, so the message can be read. */
+    private val skipDelayMs: Long = 2_500,
+) : PlayerListener {
+    private val session = MutableStateFlow(Session())
+    private val cache = StreamCache(now)
+    private var playJob: Job? = null
+    private var radioJob: Job? = null
+    var autoplay: Boolean = true
 
-    val nowPlaying: StateFlow<NowPlaying?> = combine(current, player.state) { c, p ->
-        c?.let { (song, resolving, error) -> NowPlaying(song, resolving, p, error ?: p.error?.let { "Couldn't play this song. Try another one." }) }
+    init { player.setListener(this) }
+
+    val nowPlaying: StateFlow<NowPlaying?> = combine(session, player.state) { s, p ->
+        s.queue.current?.let {
+            NowPlaying(it.song, s.resolving, p, s.error ?: p.error?.let { "Couldn't play this song. Try another one." }, s.queue)
+        }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    fun play(song: MusicItem.Song) {
-        job?.cancel()
-        player.stop()
-        current.value = Triple(song, true, null)
-        job = scope.launch {
-            val error = try {
-                when (val r = resolver.resolve(song.videoId)) {
-                    is ResolveResult.Success -> {
-                        if (!player.isAvailable) player.unavailableReason ?: "Playback isn't available on this device yet."
-                        else { player.play(r.stream.copy(title = song.title)); null }
-                    }
-                    is ResolveResult.Failure -> if (r.needsSignIn) "This song needs sign-in." else "Couldn't play this song. Try another one."
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                "Couldn't reach YouTube Music. Check your connection. (${Redact.text(e.message ?: "")})"
-            }
-            current.value = Triple(song, false, error)
+    val queue: PlayQueue get() = session.value.queue
+
+    // --- Commands ---
+
+    fun play(song: MusicItem.Song) = playAll(listOf(song), 0)
+
+    fun playAll(songs: List<MusicItem.Song>, start: Int = 0, origin: QueueOrigin = QueueOrigin.User) {
+        if (songs.isEmpty()) return
+        radioJob?.cancel()
+        session.update { it.copy(queue = it.queue.start(songs, start, origin)) }
+        startCurrent()
+    }
+
+    fun playNext(song: MusicItem.Song) {
+        val wasEmpty = queue.isEmpty
+        session.update { it.copy(queue = it.queue.playNext(song)) }
+        if (wasEmpty) startCurrent()
+    }
+
+    fun addToQueue(song: MusicItem.Song) {
+        val wasEmpty = queue.isEmpty
+        session.update { it.copy(queue = it.queue.add(listOf(song))) }
+        if (wasEmpty) startCurrent()
+    }
+
+    fun next() = advance(userAction = true)
+
+    /** Restarts the song if more than 3 s played, otherwise goes to the previous one (F019). */
+    fun previous() {
+        if (player.state.value.positionMs > PlayQueue.RESTART_THRESHOLD_MS) { player.seekTo(0); return }
+        val prev = queue.previous() ?: run { player.seekTo(0); return }
+        session.update { it.copy(queue = prev) }
+        startCurrent()
+    }
+
+    fun jumpTo(entryId: Long) {
+        session.update { it.copy(queue = it.queue.jumpTo(entryId)) }
+        startCurrent()
+    }
+
+    fun remove(entryId: Long) = session.update { it.copy(queue = it.queue.remove(entryId)) }
+    fun move(entryId: Long, to: Int) = session.update { it.copy(queue = it.queue.move(entryId, to)) }
+    fun setRepeat(mode: RepeatMode) = session.update { it.copy(queue = it.queue.withRepeat(mode)) }
+    fun setShuffle(on: Boolean) = session.update { it.copy(queue = it.queue.setShuffle(on)) }
+    fun seekTo(ms: Long) = player.seekTo(ms)
+
+    fun togglePause() {
+        val s = session.value
+        when {
+            s.error != null && s.queue.current != null -> startCurrent() // retry
+            player.state.value.status == PlaybackStatus.Playing -> player.pause()
+            player.state.value.status == PlaybackStatus.Ended -> player.seekTo(0).also { player.resume() }
+            else -> player.resume()
         }
     }
 
-    fun togglePause() {
-        if (player.state.value.status == PlaybackStatus.Playing) player.pause() else player.resume()
-    }
+    fun retry() = startCurrent()
 
     fun stop() {
-        job?.cancel()
+        playJob?.cancel(); radioJob?.cancel()
         player.stop()
-        current.value = null
+        session.value = Session()
+    }
+
+    // --- Player events (also from notification / lock screen buttons) ---
+
+    override fun onEnded() = advance(userAction = false)
+    override fun onNext() = next()
+    override fun onPrevious() = previous()
+
+    // --- Internals ---
+
+    private fun advance(userAction: Boolean) {
+        val next = queue.next(userAction)
+        if (next != null) {
+            session.update { it.copy(queue = next) }
+            startCurrent()
+            return
+        }
+        if (!autoplay || queue.isEmpty) return
+        // End of queue: fetch radio for the last song and continue (F021).
+        val seed = queue.current?.song ?: return
+        session.update { it.copy(resolving = true, error = null) }
+        radioJob?.cancel()
+        radioJob = scope.launch {
+            appendRadio(seed)
+            val after = queue.next(userAction = true)
+            if (after != null) {
+                session.update { it.copy(queue = after) }
+                startCurrent()
+            } else {
+                session.update { it.copy(resolving = false, error = "Couldn't find more songs to play.") }
+            }
+        }
+    }
+
+    private suspend fun appendRadio(seed: MusicItem.Song) {
+        val known = queue.entries.map { it.song.videoId }.toSet()
+        val songs = try { radio(seed.videoId) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+        val fresh = DefaultFeed.limitArtistRuns(
+            songs.filter { it.videoId !in known && RadioParser.isAutoplayable(it) }.distinctBy { it.videoId },
+        ).take(RADIO_BATCH)
+        if (fresh.isNotEmpty()) session.update { it.copy(queue = it.queue.add(fresh, QueueOrigin.Autoplay)) }
+    }
+
+    private fun startCurrent() {
+        val entry = queue.current ?: return
+        playJob?.cancel()
+        player.stop()
+        session.update { it.copy(resolving = true, error = null) }
+        playJob = scope.launch {
+            val stream = cache.get(entry.song.videoId) ?: when (val r = safeResolve(entry.song.videoId)) {
+                is Resolved.Ok -> r.stream.also(cache::put)
+                is Resolved.Failed -> {
+                    session.update { it.copy(resolving = false, error = r.message) }
+                    // Move on so one bad song doesn't stop the music (F013).
+                    if (queue.upNext.isNotEmpty() || autoplay) { delay(skipDelayMs); if (queue.current?.id == entry.id) advance(userAction = true) }
+                    return@launch
+                }
+            }
+            if (!player.isAvailable) {
+                session.update { it.copy(resolving = false, error = player.unavailableReason ?: "Playback isn't available on this device yet.") }
+                return@launch
+            }
+            player.play(stream, TrackMeta(TitleCleaner.clean(entry.song.title), entry.song.artistLine, entry.song.thumbnailUrl))
+            session.update { it.copy(resolving = false) }
+            prefetchNext()
+            if (queue.upNext.isEmpty() && autoplay && queue.repeat == RepeatMode.Off) {
+                radioJob?.cancel()
+                radioJob = scope.launch { appendRadio(entry.song) }
+            }
+        }
+    }
+
+    /** Resolves the next song while this one plays, so Next starts at once (F015). */
+    private fun prefetchNext() {
+        val next = queue.upNext.firstOrNull()?.song ?: return
+        if (cache.get(next.videoId) != null) return
+        scope.launch { (safeResolve(next.videoId) as? Resolved.Ok)?.let { cache.put(it.stream) } }
+    }
+
+    private sealed interface Resolved {
+        data class Ok(val stream: ResolvedStream) : Resolved
+        data class Failed(val message: String) : Resolved
+    }
+
+    private suspend fun safeResolve(videoId: String): Resolved = try {
+        when (val r = resolve(videoId)) {
+            is ResolveResult.Success -> Resolved.Ok(r.stream)
+            is ResolveResult.Failure -> Resolved.Failed(if (r.needsSignIn) "This song needs sign-in." else "Couldn't play this song.")
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Resolved.Failed("Couldn't reach YouTube Music. Check your connection.")
+    }
+
+    companion object {
+        const val RADIO_BATCH = 20
     }
 }

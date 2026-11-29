@@ -32,6 +32,10 @@ import app.celium.music.ui.diagnostics.DiagnosticsViewModel
 import app.celium.music.ui.home.HomeScreen
 import app.celium.music.ui.home.HomeViewModel
 import app.celium.music.ui.nowplaying.NowPlayingBar
+import app.celium.music.ui.queue.QueueScreen
+import app.celium.music.ui.components.SongActionsSheet
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.celium.music.ui.search.SearchScreen
 import app.celium.music.ui.search.SearchViewModel
 import app.celium.music.ui.theme.CeliumColors
@@ -42,6 +46,7 @@ private sealed interface Route {
     data object Home : Route
     data object Diagnostics : Route
     data object Search : Route
+    data object Queue : Route
     data class Browse(val ref: BrowseRef, val title: String) : Route
 }
 
@@ -53,6 +58,8 @@ fun App(container: AppContainer) {
         ImageLoader.Builder(ctx).components { add(KtorNetworkFetcherFactory(httpClient = { container.imageHttp })) }.crossfade(true).build()
     }
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
+    var actionsFor by remember { mutableStateOf<MusicItem.Song?>(null) }
+    val longPress: (MusicItem) -> Unit = { if (it is MusicItem.Song) actionsFor = it }
     val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val bottomPad = if (nowPlaying != null) Size.nowPlayingBar + Space.l else Space.l
@@ -73,21 +80,36 @@ fun App(container: AppContainer) {
                 viewModel { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
                 onOpenSearch = { stack.add(Route.Search) },
+                onLongPress = longPress,
             )
-            Route.Search -> SearchScreen(viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { stack.removeLast() }, contentPadding = content)
+            Route.Queue -> QueueScreen(container.playback, onBack = { stack.removeLast() }, contentPadding = content)
+            Route.Search -> SearchScreen(viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { stack.removeLast() }, contentPadding = content, onLongPress = longPress)
             Route.Diagnostics -> DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { stack.removeLast() })
             is Route.Browse -> BrowseScreen(
                 viewModel(key = route.ref.toString()) { BrowseViewModel(container.guestBrowse, route.ref, route.title) },
                 onItem = ::open,
-                onPlayAll = { songs -> songs.firstOrNull()?.let(container.playback::play) },
+                onPlayAll = { songs, start -> container.playback.playAll(songs, start) },
                 onBack = { stack.removeLast() },
                 contentPadding = content,
+                onLongPress = longPress,
+            )
+        }
+        actionsFor?.let { song ->
+            SongActionsSheet(
+                song,
+                onPlayNext = { container.playback.playNext(song); actionsFor = null },
+                onAddToQueue = { container.playback.addToQueue(song); actionsFor = null },
+                onDismiss = { actionsFor = null },
             )
         }
         nowPlaying?.let { np ->
             NowPlayingBar(
-                np, container.playback::togglePause, container.playback::stop,
-                Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues()).padding(Space.s),
+                np,
+                onOpen = { if (stack.last() != Route.Queue) stack.add(Route.Queue) },
+                onPrevious = container.playback::previous,
+                onTogglePause = container.playback::togglePause,
+                onNext = container.playback::next,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues()).padding(Space.s),
             )
         }
     }

@@ -1,6 +1,7 @@
 package app.celium.music.android
 
 import android.app.Application
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import app.celium.music.AppContainer
@@ -20,7 +21,7 @@ class CeliumApp : Application() {
             database = createAndroidDatabase(this),
             httpEngine = OkHttp.create(),
             io = Dispatchers.IO,
-            audioPlayer = ExoAudioPlayer(this),
+            audioPlayer = ExoAudioPlayer(this) { startService(Intent(this, PlaybackService::class.java)) },
             isDebug = debuggable,
             debugNetworkLog = if (debuggable) { e -> Log.d("CeliumNet", "${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
         )

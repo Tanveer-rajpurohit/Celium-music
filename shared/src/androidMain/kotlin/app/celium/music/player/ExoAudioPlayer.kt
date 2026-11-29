@@ -1,14 +1,19 @@
 package app.celium.music.player
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import app.celium.music.sources.ytmusic.Redact
 import app.celium.music.sources.ytmusic.ResolvedStream
 import kotlinx.coroutines.CoroutineScope
@@ -23,60 +28,93 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Media3 ExoPlayer output. Sends the resolving client's headers (User-Agent) with every media
- * request, because googlevideo checks they match. Background playback service is F017.
+ * One ExoPlayer for the whole app. [sessionPlayer] is what the MediaSession (notification, lock
+ * screen, headset buttons) talks to: it adds Next/Previous and routes them to [PlayerListener],
+ * because the queue lives in [PlaybackController], not in ExoPlayer.
+ * [onPlaybackStart] lets the app start its MediaSessionService (background playback, F017).
  */
 @OptIn(UnstableApi::class)
-class ExoAudioPlayer(private val context: Context) : AudioPlayer {
+class ExoAudioPlayer(
+    private val context: Context,
+    private val onPlaybackStart: () -> Unit,
+) : AudioPlayer {
     private val _state = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = _state
     override val isAvailable = true
 
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var player: ExoPlayer? = null
+    private var listener: PlayerListener? = null
     private var ticker: Job? = null
 
-    override fun play(stream: ResolvedStream) {
+    val exo: ExoPlayer = ExoPlayer.Builder(context)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+        .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .build()
+        .also { it.addListener(exoListener()) }
+
+    /** Player given to the MediaSession: Next/Previous always enabled and sent to the controller. */
+    val sessionPlayer: Player = object : ForwardingPlayer(exo) {
+        override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands().buildUpon()
+            .add(Player.COMMAND_SEEK_TO_NEXT).add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+            .add(Player.COMMAND_SEEK_TO_PREVIOUS).add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            .build()
+        override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
+        override fun seekToNext() { listener?.onNext() }
+        override fun seekToNextMediaItem() { listener?.onNext() }
+        override fun seekToPrevious() { listener?.onPrevious() }
+        override fun seekToPreviousMediaItem() { listener?.onPrevious() }
+    }
+
+    override fun setListener(listener: PlayerListener) { this.listener = listener }
+
+    override fun play(stream: ResolvedStream, meta: TrackMeta) {
         main.launch {
-            player?.release()
             val http = DefaultHttpDataSource.Factory()
                 .setUserAgent(stream.headers["User-Agent"])
                 .setDefaultRequestProperties(stream.headers - "User-Agent")
                 .setAllowCrossProtocolRedirects(true)
-            val exo = ExoPlayer.Builder(context)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            val item = MediaItem.Builder()
+                .setUri(stream.url)
+                .setMediaId(stream.videoId)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(meta.title)
+                        .setArtist(meta.artist)
+                        .setArtworkUri(meta.artworkUrl?.let(Uri::parse))
+                        .build(),
+                )
                 .build()
-            exo.addListener(listener)
-            exo.setMediaItem(MediaItem.fromUri(stream.url))
+            _state.value = PlayerState(PlaybackStatus.Buffering, title = meta.title)
+            exo.setMediaSource(ProgressiveMediaSource.Factory(http).createMediaSource(item))
             exo.prepare()
             exo.playWhenReady = true
-            player = exo
-            _state.value = PlayerState(PlaybackStatus.Buffering, title = stream.title)
+            onPlaybackStart()
             startTicker()
         }
     }
 
-    private val listener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) = sync()
+    private fun exoListener() = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            sync()
+            if (playbackState == Player.STATE_ENDED) listener?.onEnded()
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) = sync()
         override fun onPlayerError(error: PlaybackException) {
-            _state.update {
-                it.copy(status = PlaybackStatus.Error, error = Redact.text("${error.errorCodeName}: ${error.cause?.message ?: error.message}"))
-            }
+            _state.update { it.copy(status = PlaybackStatus.Error, error = Redact.text("${error.errorCodeName}: ${error.cause?.message ?: error.message}")) }
         }
     }
 
     private fun sync() {
-        val p = player ?: return
         val status = when {
             _state.value.status == PlaybackStatus.Error -> PlaybackStatus.Error
-            p.playbackState == Player.STATE_BUFFERING -> PlaybackStatus.Buffering
-            p.playbackState == Player.STATE_ENDED -> PlaybackStatus.Ended
-            p.isPlaying -> PlaybackStatus.Playing
-            p.playbackState == Player.STATE_READY -> PlaybackStatus.Paused
+            exo.playbackState == Player.STATE_BUFFERING -> PlaybackStatus.Buffering
+            exo.playbackState == Player.STATE_ENDED -> PlaybackStatus.Ended
+            exo.isPlaying -> PlaybackStatus.Playing
+            exo.playbackState == Player.STATE_READY -> PlaybackStatus.Paused
             else -> PlaybackStatus.Idle
         }
-        _state.update { it.copy(status = status, positionMs = p.currentPosition, durationMs = p.duration.coerceAtLeast(0)) }
+        _state.update { it.copy(status = status, positionMs = exo.currentPosition, durationMs = exo.duration.coerceAtLeast(0)) }
     }
 
     private fun startTicker() {
@@ -84,17 +122,21 @@ class ExoAudioPlayer(private val context: Context) : AudioPlayer {
         ticker = main.launch { while (isActive) { sync(); delay(500) } }
     }
 
-    override fun pause() { main.launch { player?.pause() } }
-    override fun resume() { main.launch { player?.play() } }
+    override fun pause() { main.launch { exo.pause() } }
+    override fun resume() { main.launch { exo.play() } }
+    override fun seekTo(positionMs: Long) { main.launch { exo.seekTo(positionMs); sync() } }
 
     override fun stop() {
         main.launch {
             ticker?.cancel()
-            player?.release()
-            player = null
+            exo.stop()
+            exo.clearMediaItems()
             _state.value = PlayerState()
         }
     }
 
-    override fun release() = stop()
+    override fun release() {
+        ticker?.cancel()
+        exo.release()
+    }
 }

@@ -17,6 +17,15 @@ class BrowseException(val httpStatus: Int?, message: String) : Exception(message
 private data class BrowseBody(val context: GuestContext, val browseId: String, val params: String? = null)
 
 @Serializable
+private data class NextBody(
+    val context: GuestContext,
+    val videoId: String,
+    val playlistId: String,
+    val params: String = "wAEB",
+    val isAudioOnly: Boolean = true,
+)
+
+@Serializable
 private data class SearchBody(val context: GuestContext, val query: String, val params: String? = null)
 
 /**
@@ -39,6 +48,13 @@ class GuestBrowse(
         val visitor = sessions.current().visitorData
         val body = GuestJson.encodeToString(SearchBody.serializer(), SearchBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), query))
         return BrowseParser.parsePage(post("search", visitor, body))
+    }
+
+    /** "Up next" radio for a song (guest). Used for autoplay when the queue ends (F021). */
+    suspend fun radio(videoId: String): List<MusicItem.Song> {
+        val visitor = sessions.current().visitorData
+        val body = GuestJson.encodeToString(NextBody.serializer(), NextBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), videoId, "RDAMVM$videoId"))
+        return RadioParser.parse(post("next", visitor, body))
     }
 
     private suspend fun post(endpoint: String, visitor: String, body: String): String {

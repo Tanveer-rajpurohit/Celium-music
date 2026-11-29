@@ -95,7 +95,10 @@ class DiagnosticsViewModel(private val c: AppContainer) : ViewModel() {
         val test = when (result) {
             is ResolveResult.Success -> {
                 val s = result.stream
-                if (c.audioPlayer.isAvailable) c.audioPlayer.play(s)
+                if (c.audioPlayer.isAvailable) {
+                    c.playback.stop() // Diagnostics plays outside the queue
+                    c.audioPlayer.play(s, app.celium.music.player.TrackMeta(song.label, "Diagnostics", null))
+                }
                 PlaybackTest(
                     song, running = false, attempts = result.attempts, success = true,
                     outcome = if (c.audioPlayer.isAvailable) "Stream found. Starting audio…" else "Stream found.",

@@ -60,7 +60,13 @@ class AppContainer(
 
     val defaultFeed = DefaultFeed { ref -> guestBrowse.browse(ref) }
 
-    val playback = PlaybackController(streamResolver, audioPlayer, scope)
+    val playback = PlaybackController(
+        resolve = { id -> streamResolver.resolve(id) },
+        radio = { id -> guestBrowse.radio(id) },
+        player = audioPlayer,
+        scope = scope,
+        now = { Clock.System.now().toEpochMilliseconds() },
+    )
 
     /** Plain client for album art (image CDNs need no YouTube headers and get no cookies). */
     val imageHttp = HttpClient(httpEngine)
