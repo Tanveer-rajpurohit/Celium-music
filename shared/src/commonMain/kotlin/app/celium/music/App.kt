@@ -196,7 +196,7 @@ private fun AppContent(container: AppContainer) {
                 onSkip = { uiScope.launch { container.settings.setOnboardingDone(); homeKey++; stack.removeLast() } },
             )
             Route.Home -> HomeScreen(
-                viewModel(key = "home$homeKey") { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
+                viewModel(key = "home$homeKey") { HomeViewModel(container.defaultFeed) { shelves -> container.personalShelves(shelves) } }, onItem = ::open, contentPadding = content,
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
                 onOpenSearch = { tab = Tab.Search },
                 onOpenSettings = { stack.add(Route.Settings) },

@@ -21,6 +21,7 @@ import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
@@ -105,6 +106,21 @@ class AppContainer(
 
     /** Plain client for album art (image CDNs need no YouTube headers and get no cookies). */
     val imageHttp = HttpClient(httpEngine)
+
+    /** Personal shelves from local history (F086, F089); empty until there are 8+ plays. */
+    suspend fun personalShelves(feed: List<app.celium.music.sources.ytmusic.FeedShelf>): List<app.celium.music.sources.ytmusic.FeedShelf> {
+        val now = Clock.System.now().toEpochMilliseconds()
+        val plays = library.playsSince(now - 400L * 86_400_000L)
+        if (plays.size < 8) return emptyList()
+        val liked = library.liked.first()
+        val aff = app.celium.music.recommend.Recommender.affinity(plays, liked, now)
+        val candidates = feed.flatMap { it.items }.filterIsInstance<app.celium.music.sources.ytmusic.MusicItem.Song>()
+        return listOfNotNull(
+            app.celium.music.recommend.Recommender.quickPicks(aff, plays, candidates, now).takeIf { it.size >= 4 }?.let { app.celium.music.sources.ytmusic.FeedShelf(app.celium.music.sources.ytmusic.FeedKind.QuickPicks, "Quick picks for you", it) },
+            app.celium.music.recommend.Recommender.onRepeat(plays, now).takeIf { it.size >= 3 }?.let { app.celium.music.sources.ytmusic.FeedShelf(app.celium.music.sources.ytmusic.FeedKind.OnRepeat, "On repeat", it) },
+            app.celium.music.recommend.Recommender.rediscover(plays, now).takeIf { it.size >= 3 }?.let { app.celium.music.sources.ytmusic.FeedShelf(app.celium.music.sources.ytmusic.FeedKind.Rediscover, "Rediscover", it) },
+        )
+    }
 
     /** Work started once at launch, in the background so the first frame isn't delayed. */
     fun onAppStart(onError: (Throwable) -> Unit) {

@@ -1,12 +1,12 @@
 package app.celium.music
 
-import app.celium.music.sources.lyrics.LyricsProviders
+import app.celium.music.sources.lyrics.LrcParser
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ModuleSmokeTest {
     @Test
     fun sharedSeesSources() {
-        assertEquals("lrclib", LyricsProviders.order.first())
+        assertEquals(1, LrcParser.parse("[00:01.00] hi").size)
     }
 }

@@ -93,7 +93,7 @@ fun HomeScreen(
                 FeedKind.Hero -> Hero(shelf.items.first(), onItem)
                 FeedKind.QuickPicks -> QuickPicks(shelf, onItem, onLongPress, onSwipePlayNext)
                 FeedKind.LanguageMix, FeedKind.ForYou -> MixCard(shelf, onPlayAll)
-                FeedKind.TopSongs -> Ranked(shelf, onItem, onLongPress)
+                FeedKind.TopSongs, FeedKind.OnRepeat -> Ranked(shelf, onItem, onLongPress)
                 FeedKind.Moods -> Moods(shelf, onItem)
                 FeedKind.TopArtists -> Carousel(shelf, onItem, circle = true)
                 else -> Carousel(shelf, onItem)
