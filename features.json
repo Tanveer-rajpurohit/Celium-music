@@ -81,7 +81,10 @@
         "Verify it prints which prerequisite is missing and how to fix it, and exits non-zero",
         "Run ./init.sh android with no device connected and verify a clear 'no device' message"
       ],
-      "status": "failing"
+      "status": "passing",
+      "verified_on": [
+        "repo"
+      ]
     },
     {
       "id": "F005",

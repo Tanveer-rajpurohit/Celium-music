@@ -14,9 +14,15 @@ MIN_JAVA=21
 fail() { echo "error: $*" >&2; exit 1; }
 
 check_java() {
-  command -v java >/dev/null 2>&1 || fail "Java not found. Install JDK $MIN_JAVA+ and set JAVA_HOME."
+  local java_bin="java"
+  if [[ -n "${JAVA_HOME:-}" ]]; then
+    java_bin="$JAVA_HOME/bin/java"
+    [[ -x "$java_bin" ]] || fail "JAVA_HOME is set to '$JAVA_HOME' but there is no Java there. Point JAVA_HOME at a JDK $MIN_JAVA+ folder, or unset it."
+  else
+    command -v java >/dev/null 2>&1 || fail "Java not found. Install JDK $MIN_JAVA+ and set JAVA_HOME."
+  fi
   local v
-  v=$(java -version 2>&1 | awk -F'"' '/version/ {print $2}' | cut -d. -f1)
+  v=$("$java_bin" -version 2>&1 | awk -F'"' '/version/ {print $2}' | cut -d. -f1)
   [[ "$v" =~ ^[0-9]+$ ]] || fail "Could not read the Java version. Check JAVA_HOME."
   (( v >= MIN_JAVA )) || fail "Java $v found, but JDK $MIN_JAVA+ is required."
   echo "ok: Java $v"
@@ -36,10 +42,21 @@ check_sdk() {
   echo "ok: Android SDK ($sdk)"
 }
 
+sdk_dir() {
+  if [[ -f local.properties ]] && grep -q '^sdk.dir=' local.properties; then
+    sed -n 's/^sdk.dir=//p' local.properties | head -1
+  else
+    echo "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+  fi
+}
+
+ADB=""
 check_android() {
-  command -v adb >/dev/null 2>&1 || fail "adb not found. Install Android SDK platform-tools and add them to PATH."
+  if command -v adb >/dev/null 2>&1; then ADB="adb"
+  elif [[ -x "$(sdk_dir)/platform-tools/adb" ]]; then ADB="$(sdk_dir)/platform-tools/adb"
+  else fail "adb not found. Install Android SDK platform-tools (sdkmanager \"platform-tools\")."; fi
   local devices
-  devices=$(adb devices | awk 'NR>1 && $2=="device"' | wc -l)
+  devices=$("$ADB" devices | awk 'NR>1 && $2=="device"' | wc -l)
   (( devices > 0 )) || fail "No Android device connected. Plug in a phone with USB debugging on, or start an emulator."
   echo "ok: $devices Android device(s)"
 }
@@ -53,7 +70,7 @@ case "$MODE" in
   android)
     check_java; check_scaffold; check_sdk; check_android
     ./gradlew :apps:android:installDebug
-    adb shell monkey -p "$ANDROID_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null ;;
+    "$ADB" shell monkey -p "$ANDROID_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null ;;
   test)
     check_java; check_scaffold; check_sdk
     ./gradlew test ;;
