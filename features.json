@@ -137,11 +137,12 @@
         "Verify a guest_session row is created with a non-empty visitorData",
         "Verify via debug network log that the request had no cookie or Authorization header"
       ],
-      "status": "partial",
+      "status": "passing",
       "verified_on": [
-        "linux-desktop"
+        "linux-desktop",
+        "android-user-phone"
       ],
-      "note": "Desktop: a guest_session row with a YouTube-issued visitorData is created on launch. The network log shows only Origin/Referer/User-Agent. Android needs a device check (adb logcat -s CeliumNet)."
+      "note": "Phone (5G, 2026-11-29): session #1 active, 'Account used: no', network log shows only Origin/Referer/User-Agent on sw.js_data."
     },
     {
       "id": "F008",
@@ -177,8 +178,11 @@
         "Verify the debug info shows client VISIONOS or ANDROID_VR and itag 251 or 140",
         "Let it play to the end and verify no stall after 60 s (full file, not preview)"
       ],
-      "status": "failing",
-      "note": "StreamResolver built + 11 unit tests. From the cloud box: VISIONOS/ANDROID_VR/IOS return OK with itag 251, but googlevideo hosts are blocked there, so audio is unconfirmed. Verify with Diagnostics > Test playback on a phone."
+      "status": "partial",
+      "note": "Phone on 5G: VISIONOS OK, itag 251 Opus 135-151 kbps, probe 206 and late range 206 (full file, not a preview); played past 30 s on 2 songs. Still to confirm: play to the end, start time under 1.5 s, and desktop (needs F018).",
+      "verified_on": [
+        "android-user-phone"
+      ]
     },
     {
       "id": "F010",

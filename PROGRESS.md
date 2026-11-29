@@ -21,7 +21,11 @@ Newest session first. Each entry: what changed, what's verified, what's next, bl
 - Guest `player` works: VISIONOS, ANDROID_VR and IOS all return OK with itag 251 (Opus). TVHTML5 returns "The page needs to be reloaded".
 - The stream servers (`rrN---sn-xxxx.googlevideo.com`) change per request and can't be allowed one by one, so audio can only be confirmed on a real device. (Added `rr4---sn-2imeyn7r.googlevideo.com` to the env once; the next request used a different host.)
 
-**Waiting on device test:** a debug APK was sent to the user. Diagnostics screenshots will confirm F007 (Android) and F009.
+**Device test result (user's Android phone, mobile data, 18:37):** guest playback **works**.
+- Blinding Lights and Shape of You: `VISIONOS: OK · itag 251 · probe HTTP 206 · late 206`, audio/webm 135–151 kbps, played 30 s+ with pause/resume working.
+- Network log: `sw.js_data`, `player` and `googlevideo` requests carry only Origin/Referer/User-Agent (+ Range, X-Goog-Visitor-Id, X-YouTube-Client-*). No cookie or Authorization.
+- `loudness n/a`: VISIONOS responses don't include `playerConfig.audioConfig.loudnessDb`. Handle this in F025 (loudness normalisation): look for another field or measure it.
+- F007 now passing. F009 partial (still to confirm a full play-through and the start time).
 
 ---
 
