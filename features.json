@@ -1,0 +1,1850 @@
+{
+  "project": "Celium Music",
+  "spec": "SPEC.md",
+  "rules": [
+    "Work on one feature at a time, highest priority first (P0 > P1 > P2 > P3), lowest id first within a priority.",
+    "Only change status to \"passing\" after running every step end to end on each listed platform.",
+    "Never edit or delete steps to make a feature pass. If a step is wrong, discuss and record it in PROGRESS.md.",
+    "Platform 'repo' means the check is done on the repository or CI, not in the running app."
+  ],
+  "priorities": {
+    "P0": "First usable build: guest playback, default feed, search, player, core UI, errors, a11y",
+    "P1": "Account lane, library, recommendations, lyrics, polish",
+    "P2": "Spotify import, downloads, desktop packaging, releases",
+    "P3": "Extra features"
+  },
+  "features": [
+    {
+      "id": "F001",
+      "priority": "P0",
+      "area": "setup",
+      "title": "Gradle multiplatform skeleton builds",
+      "platforms": [
+        "repo"
+      ],
+      "steps": [
+        "Clone the repo fresh and run ./init.sh check",
+        "Verify the modules apps/android, apps/desktop, shared, sources/ytmusic, sources/spotify, sources/lyrics are all registered",
+        "Run ./gradlew build and verify it succeeds with no warnings treated as errors failing",
+        "Verify every dependency version is pinned in gradle/libs.versions.toml"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F002",
+      "priority": "P0",
+      "area": "setup",
+      "title": "init.sh starts the desktop app",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Run ./init.sh on a machine with JDK 21",
+        "Verify a Celium Music window opens showing the Home screen",
+        "Close the window and verify the script exits with code 0"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F003",
+      "priority": "P0",
+      "area": "setup",
+      "title": "init.sh android installs and launches the debug app",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Connect an Android device with USB debugging",
+        "Run ./init.sh android",
+        "Verify the debug APK installs and the app opens on Home"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F004",
+      "priority": "P0",
+      "area": "setup",
+      "title": "init.sh reports missing prerequisites clearly",
+      "platforms": [
+        "repo"
+      ],
+      "steps": [
+        "Run ./init.sh with JAVA_HOME pointing at a missing JDK",
+        "Verify it prints which prerequisite is missing and how to fix it, and exits non-zero",
+        "Run ./init.sh android with no device connected and verify a clear 'no device' message"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F005",
+      "priority": "P0",
+      "area": "setup",
+      "title": "CI builds and tests every pull request",
+      "platforms": [
+        "repo"
+      ],
+      "steps": [
+        "Open a pull request with a trivial change",
+        "Verify the GitHub Actions workflow runs ./gradlew build test for shared, sources and both apps",
+        "Push a commit with a failing unit test and verify CI goes red"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F006",
+      "priority": "P0",
+      "area": "setup",
+      "title": "GPL-3.0 LICENSE and third-party credits",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Verify LICENSE contains GPL-3.0",
+        "Verify CREDITS.md lists Echo Music, Metrolist, Kyant Backdrop, NewPipeExtractor and font licenses",
+        "Open Settings > About in the app and verify licenses are viewable"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F007",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Guest session: fetch a YouTube-issued visitorData without cookies",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Start the app with no account signed in and a clean data folder",
+        "Verify a guest_session row is created with a non-empty visitorData",
+        "Verify via debug network log that the request had no cookie or Authorization header"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F008",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Guest HTTP client cannot send account credentials (unit test)",
+      "platforms": [
+        "repo"
+      ],
+      "steps": [
+        "Run ./gradlew :sources:ytmusic:test",
+        "Verify a test asserts GuestHttpClient requests never contain cookie, Authorization or onBehalfOfUser",
+        "Temporarily add a cookie to GuestHttpClient and verify the test fails"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F009",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Resolve a playable audio stream as a guest",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "With no account, search for a popular song and tap it",
+        "Verify audio starts within 1.5 s on a good connection",
+        "Verify the debug info shows client VISIONOS or ANDROID_VR and itag 251 or 140",
+        "Let it play to the end and verify no stall after 60 s (full file, not preview)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F010",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Client fallback chain from one ClientConfig file",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "In a debug build, force the first client to return 403",
+        "Play a song and verify the resolver moves to the next client and playback starts",
+        "Verify all client names and versions live only in ClientConfig.kt"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F011",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "First-chunk probe before handing URL to the player",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "In a debug build, make the probe return 403 for one client",
+        "Verify the player never receives that URL and the next client is used",
+        "Verify the probe range matches the player's first request size"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F012",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Guest session rotation on blocks",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "In a debug build, make every request with the current visitorData return LOGIN_REQUIRED",
+        "Play a song and verify a new guest_session is created and playback succeeds",
+        "Verify the old session gets blockedAt set"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F013",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Stream URL cache with expiry",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a song, skip, then go back to it",
+        "Verify no new player request is sent (cached URL used)",
+        "Set the device clock past expiresAt and verify a fresh URL is resolved"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F014",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Prefetch next track",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a queue of 3 songs",
+        "Verify the next track's stream is resolved and its first chunk buffered during the current song",
+        "Tap Next and verify audio starts in under 300 ms"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F015",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "Sign-in-only song shows a clear message",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "As a guest, play a known age-restricted song",
+        "Verify the message 'This song needs sign-in' appears and the queue moves on",
+        "Verify no account credentials were used"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F016",
+      "priority": "P0",
+      "area": "playback-lane",
+      "title": "NewPipeExtractor fallback on desktop",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "On desktop, disable all InnerTube clients in a debug build",
+        "Play a song and verify NewPipeExtractor resolves a stream and audio plays"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F017",
+      "priority": "P0",
+      "area": "player",
+      "title": "Android background playback with media notification",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Play a song and lock the phone",
+        "Verify playback continues and the lock screen shows art, title, play/pause, next, previous",
+        "Use the notification controls and verify they work"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F018",
+      "priority": "P0",
+      "area": "player",
+      "title": "Desktop playback through VLCj",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Play a song on Windows",
+        "Verify audio plays and seeking to 2:00 works",
+        "Verify the app shows a clear error if VLC libraries are missing"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F019",
+      "priority": "P0",
+      "area": "player",
+      "title": "Play, pause, seek, next, previous",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a song from search",
+        "Pause and resume and verify the position is kept",
+        "Drag the seek bar and verify audio jumps",
+        "Verify Previous restarts the song after 3 s, otherwise goes to the previous track"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F020",
+      "priority": "P0",
+      "area": "player",
+      "title": "Queue: play next, add to queue, reorder, remove",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Long-press a song and choose Play next and verify it's after the current song",
+        "Choose Add to queue and verify it's at the end",
+        "Drag to reorder and swipe to remove, then verify playback order follows"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F021",
+      "priority": "P0",
+      "area": "player",
+      "title": "Autoplay radio when the queue ends",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a single song from search",
+        "Let it finish and verify similar songs keep playing (guest radio)",
+        "Verify no duplicate songs appear in the next 20"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F022",
+      "priority": "P0",
+      "area": "player",
+      "title": "Shuffle and repeat",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play an album and turn on shuffle and verify the order changes and the current song stays",
+        "Set Repeat one and verify the song loops",
+        "Set Repeat all and verify the queue restarts"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F023",
+      "priority": "P0",
+      "area": "player",
+      "title": "Mini player and expand to full player",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a song and verify a glass mini player appears above the tab bar",
+        "Drag it up and verify it follows the finger into the full player with a shared art transition",
+        "Drag down and verify it collapses"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F024",
+      "priority": "P0",
+      "area": "player",
+      "title": "Original audio and official song version preferred",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a song that has both a song version (ATV) and a music video (OMV)",
+        "Verify the song version plays",
+        "Verify an auto-dubbed track never plays when the original exists"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F025",
+      "priority": "P0",
+      "area": "player",
+      "title": "Loudness normalisation",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a quiet track followed by a loud track",
+        "Verify the perceived volume is similar (gain from loudnessDb applied)",
+        "Turn off normalisation in Settings and verify raw volume"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F026",
+      "priority": "P0",
+      "area": "player",
+      "title": "Resume last queue and position after restart",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a song to 1:30 and force-quit the app",
+        "Reopen and verify the same song and queue are shown paused at 1:30"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F027",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Default Celium feed with zero accounts",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Install fresh and skip onboarding",
+        "Verify Home shows: hero, Quick picks, New releases, Top songs, Trending, Moods & genres, Celium radio mixes",
+        "Tap any song and verify it plays as a guest"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F028",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Feed shows instantly from cache, refreshes in background",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open the app, close it, then reopen within 6 h with airplane mode on",
+        "Verify Home renders from cache in under 1 s",
+        "Turn network on and verify shelves update without a full-screen spinner"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F029",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Shelves load in parallel and appear as ready",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Throttle the network to 3G in a debug build",
+        "Open Home on a fresh install and verify each shelf appears independently with a skeleton until loaded"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F030",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Feed quality filters",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Inspect 50 feed items in a debug list",
+        "Verify there are no Shorts, podcasts or non-music videos",
+        "Verify no artist appears more than twice in a row in any shelf",
+        "Verify there are no duplicate tracks across shelves"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F031",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Region selection for charts",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open Settings > Region and choose a different country",
+        "Verify the Top songs shelf title and contents change to that region"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F032",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Moods & genres tiles open playlists",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Tap a mood tile on Home",
+        "Verify a playlist screen opens with songs that play"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F033",
+      "priority": "P0",
+      "area": "feed",
+      "title": "Optional onboarding picks seed the feed",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Fresh install: pick 3 genres and 3 artists",
+        "Verify Home shows a 'Because you like ...' radio shelf seeded from the picks",
+        "Fresh install again: tap Skip and verify the default feed still appears"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F034",
+      "priority": "P0",
+      "area": "search",
+      "title": "Search songs, albums, artists, playlists as a guest",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Type 'blinding lights' and submit",
+        "Verify results are grouped as Top result, Songs, Albums, Artists, Playlists",
+        "Tap a song and verify it plays"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F035",
+      "priority": "P0",
+      "area": "search",
+      "title": "Live suggestions while typing",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Type 'tay' in search",
+        "Verify suggestions appear within 300 ms of pausing typing",
+        "Tap a suggestion and verify results load"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F036",
+      "priority": "P0",
+      "area": "search",
+      "title": "Recent searches",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Search for 3 different things",
+        "Open search and verify the recent queries are listed, newest first",
+        "Clear one and clear all and verify both work"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F037",
+      "priority": "P0",
+      "area": "search",
+      "title": "Artist page",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open an artist from search",
+        "Verify header art, Top songs, Albums, Singles, Similar artists",
+        "Tap Shuffle and verify playback starts"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F038",
+      "priority": "P0",
+      "area": "search",
+      "title": "Album and playlist pages",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open an album and verify the track list, year and total duration",
+        "Tap Play and verify the tracks play in order",
+        "Open a public playlist and verify the same"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F039",
+      "priority": "P0",
+      "area": "errors",
+      "title": "Offline state",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Turn on airplane mode and open the app",
+        "Verify cached Home shows with a small 'Offline' banner",
+        "Try to play an uncached song and verify 'You're offline. This song isn't downloaded.'"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F040",
+      "priority": "P0",
+      "area": "errors",
+      "title": "Stream failure message with retry",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "In a debug build, make every client fail",
+        "Play a song and verify 'Couldn't play this song.' with Retry and Skip buttons",
+        "Verify the error is logged with the client chain tried and no tokens"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F041",
+      "priority": "P0",
+      "area": "errors",
+      "title": "Feed load failure per shelf",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "In a debug build, make the charts request fail",
+        "Verify only that shelf shows 'Couldn't load. Tap to retry' and the other shelves are fine"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F042",
+      "priority": "P0",
+      "area": "empty-states",
+      "title": "Empty search results",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Search for 'zzzxqqv123'",
+        "Verify 'No results for \"zzzxqqv123\"' with a suggestion to check spelling"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F043",
+      "priority": "P0",
+      "area": "empty-states",
+      "title": "Empty queue and nothing playing",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Fresh install, open the queue panel",
+        "Verify 'Nothing in your queue yet' and that the mini player is hidden"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F044",
+      "priority": "P0",
+      "area": "design",
+      "title": "Design tokens: colour, spacing, type scale, shapes",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open the debug 'Design system' screen",
+        "Verify spacing uses the 4/8 scale and type sizes are 34/22/17/15/12",
+        "Verify there are no hard-coded colours or dp values outside the theme package (lint check passes)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F045",
+      "priority": "P0",
+      "area": "design",
+      "title": "Fonts: Space Grotesk display, Inter body",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open Home and verify section titles use Space Grotesk",
+        "Verify lists and labels use Inter",
+        "Verify times use tabular numbers"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F046",
+      "priority": "P0",
+      "area": "design",
+      "title": "Light and dark themes following the system",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Switch the OS between light and dark",
+        "Verify the app follows without a restart",
+        "Verify text contrast is at least 4.5:1 in both (debug contrast check)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F047",
+      "priority": "P0",
+      "area": "design",
+      "title": "Liquid glass components: tab bar, mini player, search field",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "On Android 13+, scroll Home under the tab bar",
+        "Verify content behind it is refracted at the edges (lens) with a specular rim, not just blurred",
+        "Verify glass is not used on list rows or cards"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F048",
+      "priority": "P0",
+      "area": "design",
+      "title": "Glass fallback on older Android",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Run on Android 12 and verify blur glass",
+        "Run on Android 11 and verify a tinted solid surface with no crash"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F049",
+      "priority": "P0",
+      "area": "design",
+      "title": "Album-art colour extraction",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open the player for 3 different songs",
+        "Verify the background and accents use colours from the art",
+        "Verify the colour placeholder shows before the image loads"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F050",
+      "priority": "P0",
+      "area": "mobile-ui",
+      "title": "Bottom tab navigation: Home, Search, Library",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Tap each tab and verify the screen switches with scroll position kept per tab",
+        "Press back on Search and verify it returns to Home"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F051",
+      "priority": "P0",
+      "area": "mobile-ui",
+      "title": "Edge-to-edge with correct insets",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Open every main screen on a phone with gesture navigation and a notch",
+        "Verify no content is hidden behind the status bar, notch or gesture bar"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F052",
+      "priority": "P0",
+      "area": "mobile-ui",
+      "title": "Small and large phones, portrait and landscape",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Test on a 5.4\" phone and a 6.9\" phone",
+        "Verify no clipped text or overlapping controls",
+        "Rotate the player to landscape and verify the art and controls sit side by side"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F053",
+      "priority": "P0",
+      "area": "desktop-ui",
+      "title": "Desktop three-pane layout",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Open the app on Windows at 1440x900",
+        "Verify sidebar, content and a collapsible queue/lyrics panel",
+        "Resize to 900 px wide and verify the queue panel collapses"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F054",
+      "priority": "P0",
+      "area": "desktop-ui",
+      "title": "Keyboard shortcuts",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Press Space and verify play/pause",
+        "Press Ctrl+K and verify search is focused",
+        "Press Ctrl+Right and Ctrl+Left and verify next/previous"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F055",
+      "priority": "P0",
+      "area": "desktop-ui",
+      "title": "OS media keys and media overlay (SMTC on Windows)",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Press the keyboard media play/pause key and verify it toggles",
+        "Verify the Windows media flyout shows the title and art"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F056",
+      "priority": "P0",
+      "area": "accessibility",
+      "title": "Screen reader labels on all controls",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Turn on TalkBack and navigate Home, Search, Player",
+        "Verify every button announces a meaningful label (e.g. 'Play Blinding Lights')",
+        "Verify artwork is decorative or has a description"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F057",
+      "priority": "P0",
+      "area": "accessibility",
+      "title": "Touch targets at least 48dp",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Run the accessibility scanner on Home, Player and Library",
+        "Verify there are no touch-target warnings"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F058",
+      "priority": "P0",
+      "area": "accessibility",
+      "title": "Font scaling to 200%",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Set the system font size to the maximum",
+        "Verify text wraps and no controls are cut off on Home, Player and Search"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F059",
+      "priority": "P0",
+      "area": "accessibility",
+      "title": "Reduce motion and reduce transparency",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Turn on the OS reduce-motion setting and verify springs become simple fades",
+        "Turn on reduce transparency (or the app setting) and verify glass becomes solid"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F060",
+      "priority": "P0",
+      "area": "accessibility",
+      "title": "Full keyboard navigation on desktop",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Use only Tab, Shift+Tab, Enter and arrows to search, play a song and open an album",
+        "Verify there's a visible focus ring at every step"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F061",
+      "priority": "P0",
+      "area": "performance",
+      "title": "Warm start to Home in under 1 s",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "On a mid-range Android phone, open the app after it was backgrounded",
+        "Verify Home content is visible in under 1 s (Macrobenchmark)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F062",
+      "priority": "P0",
+      "area": "performance",
+      "title": "Smooth scrolling",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Fling the Home feed and a 500-track playlist",
+        "Verify no janky frames over 5% (Macrobenchmark / frame stats)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F063",
+      "priority": "P0",
+      "area": "performance",
+      "title": "Right-sized thumbnails",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Inspect the image requests on Home",
+        "Verify thumbnail URLs request the displayed size, not the original"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F064",
+      "priority": "P0",
+      "area": "security",
+      "title": "Log redaction of tokens and signatures",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play songs with debug logs on",
+        "Grep the logs for sig=, pot=, SAPISID, cookie and verify there are no matches"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F065",
+      "priority": "P0",
+      "area": "docs",
+      "title": "README with setup, run and build steps",
+      "platforms": [
+        "repo"
+      ],
+      "steps": [
+        "Follow README on a clean Windows machine with only JDK 21 and Android Studio installed",
+        "Verify the desktop app runs with ./init.sh and Android installs with ./init.sh android",
+        "Verify README states the two-lane rule and what is excluded"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F066",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Sign in to YouTube Music (WebView login)",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open Settings > Account > Sign in",
+        "Log in with a Google account in the login screen",
+        "Verify the avatar and name appear and an account row exists with cookieRef only"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F067",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Cookie stored encrypted, never in DB or logs",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Sign in, then inspect the SQLite DB and the prefs files",
+        "Verify no cookie or SAPISID text is present",
+        "Verify the cookie lives in Keystore-backed storage (Android) or the OS keychain (desktop)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F068",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Import YouTube Music library and playlists",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "After sign-in, open Library",
+        "Verify your YT playlists, liked songs, albums and artists appear with a YT badge",
+        "Play a song from a YT playlist and verify the player request went through the guest lane"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F069",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Personal YouTube home shelf",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "While signed in, open Home",
+        "Verify a 'Your YouTube Music' shelf appears from the account lane",
+        "Verify it refreshes at most every 6 h"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F070",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Like and add to YT playlist sync back",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Like a song and add another to a YT playlist",
+        "Verify both changes appear on music.youtube.com within a minute"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F071",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Account rate limiting and backoff",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "In a debug build, make account requests return 429",
+        "Verify retries back off exponentially and the app keeps working as a guest"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F072",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Sign out wipes credentials",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Sign out from Settings",
+        "Verify the cookie is gone from secure storage and YT library items are hidden",
+        "Verify local history and local playlists remain"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F073",
+      "priority": "P1",
+      "area": "account-lane",
+      "title": "Play with my account (opt-in, per song)",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "As a signed-in user, play an age-restricted song",
+        "Verify the 'Play with my account' button appears and is off by default in Settings",
+        "Tap it once and verify only that song uses the account"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F074",
+      "priority": "P1",
+      "area": "library",
+      "title": "Local playlists: create, rename, delete, add, remove",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Create a playlist 'Gym', add 3 songs, rename it, remove a song, then delete it",
+        "Verify every step persists after an app restart"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F075",
+      "priority": "P1",
+      "area": "library",
+      "title": "Like songs locally without an account",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "As a guest, like 3 songs",
+        "Verify they appear in Library > Liked songs"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F076",
+      "priority": "P1",
+      "area": "library",
+      "title": "Library filters and sort",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open Library and switch Playlists, Albums, Artists, Songs",
+        "Sort by Recently added and A–Z and verify the order"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F077",
+      "priority": "P1",
+      "area": "library",
+      "title": "Listening history screen",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play 5 songs and open Library > History",
+        "Verify they're grouped by day, newest first, and can be cleared"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F078",
+      "priority": "P1",
+      "area": "empty-states",
+      "title": "Empty library for new users",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Fresh install, open Library",
+        "Verify a friendly empty state with 'Sign in to YouTube Music' and 'Import from Spotify' actions, both optional"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F079",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "Record play events",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play one song fully, skip one at 10 s",
+        "Verify play_event rows with completed=true and skippedEarly=true respectively"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F080",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "Affinity scores with time decay (unit tests)",
+      "platforms": [
+        "repo"
+      ],
+      "steps": [
+        "Run ./gradlew :shared:test",
+        "Verify tests cover decay half-life, skip penalty and like boost"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F081",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "Personal Quick picks",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play 30 songs across 3 artists over a day",
+        "Verify Quick picks favours those artists and includes some unplayed related songs"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F082",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "Daily Mixes from taste clusters",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Build history across two clearly different genres",
+        "Verify at least two Daily Mixes, each matching one genre"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F083",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "New for you (release radar)",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Have a high-affinity artist with a release in the last 14 days",
+        "Verify the release appears in 'New for you'"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F084",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "Discover, On repeat, Rediscover shelves",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "With 2 weeks of history, open Home",
+        "Verify Discover has only never-played tracks, On repeat has the top played in 30 days, Rediscover has old favourites not played in 60+ days"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F085",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "Daily background rebuild",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Leave the app closed overnight",
+        "Open in the morning and verify personal shelves show today's builtAt and load instantly"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F086",
+      "priority": "P1",
+      "area": "recommendations",
+      "title": "Not interested",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Long-press a feed song and choose Not interested",
+        "Verify it disappears and that artist's weight drops in the next rebuild"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F087",
+      "priority": "P1",
+      "area": "lyrics",
+      "title": "Synced lyrics from LRCLIB with fallbacks",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a popular song and open lyrics",
+        "Verify the lines highlight in time with the audio",
+        "Verify a song missing on LRCLIB falls back to the next provider"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F088",
+      "priority": "P1",
+      "area": "lyrics",
+      "title": "Tap a lyric line to seek",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Tap a later lyric line and verify playback jumps there"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F089",
+      "priority": "P1",
+      "area": "empty-states",
+      "title": "No lyrics available",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play an instrumental track",
+        "Verify 'No lyrics for this song' instead of a blank screen"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F090",
+      "priority": "P1",
+      "area": "design",
+      "title": "Animated art-colour background in the full player",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open the full player and verify a slow animated mesh gradient from art colours",
+        "Verify it pauses when the app is in the background (no battery drain)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F091",
+      "priority": "P1",
+      "area": "design",
+      "title": "Spring motion and shared-element transitions",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open an album from Home and verify the art animates into the album header",
+        "Interrupt the animation mid-way and verify it reverses smoothly"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F092",
+      "priority": "P1",
+      "area": "player",
+      "title": "Audio quality setting for Wi-Fi and mobile data",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Set Wi-Fi to High and mobile data to Low",
+        "Verify itag 251 on Wi-Fi and a lower bitrate on mobile data"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F093",
+      "priority": "P1",
+      "area": "player",
+      "title": "Gapless and crossfade",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a gapless album and verify there's no silence between tracks",
+        "Set crossfade to 5 s and verify the tracks overlap"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F094",
+      "priority": "P1",
+      "area": "player",
+      "title": "Audio disk cache with size limit",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a song twice with network off the second time",
+        "Verify it replays from cache",
+        "Set the cache limit to 500 MB and verify old entries are evicted"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F095",
+      "priority": "P1",
+      "area": "settings",
+      "title": "Settings screen",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open Settings and verify sections: Account, Playback, Region, Appearance, Storage, About",
+        "Verify every toggle changes behaviour (no dead settings)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F096",
+      "priority": "P1",
+      "area": "settings",
+      "title": "In-app update check from GitHub releases",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "With a newer release on GitHub, open the app",
+        "Verify an update prompt for the right platform (android-v* or desktop-v* tag)"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F097",
+      "priority": "P2",
+      "area": "spotify",
+      "title": "Connect Spotify with your own client ID (PKCE)",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Enter a Spotify client ID in Settings > Spotify and tap Connect",
+        "Complete login in the browser and verify the account shows connected",
+        "Verify no client secret exists in the app"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F098",
+      "priority": "P2",
+      "area": "spotify",
+      "title": "Import Spotify playlists and liked songs",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "After connecting, tap Import",
+        "Verify the playlists appear with a Spotify badge and a progress indicator",
+        "Verify no player requests are made during import"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F099",
+      "priority": "P2",
+      "area": "spotify",
+      "title": "Match Spotify tracks to YouTube Music",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Import a playlist of 50 songs",
+        "Verify at least 90% match (ISRC or title+artist+duration ±3 s) and source_mapping is saved",
+        "Verify unmatched tracks are listed with 'Find manually'"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F100",
+      "priority": "P2",
+      "area": "spotify",
+      "title": "CSV import fallback",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Import an Exportify-style CSV file",
+        "Verify the playlist is created and matched the same way"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F101",
+      "priority": "P2",
+      "area": "errors",
+      "title": "Spotify errors: 5-user limit, expired token",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Connect with an account not added to the Spotify app",
+        "Verify a clear explanation of the 5-user Development Mode limit",
+        "Expire the token and verify silent refresh, or a re-connect prompt"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F102",
+      "priority": "P2",
+      "area": "downloads",
+      "title": "Download songs, albums and playlists",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Download a playlist and turn on airplane mode",
+        "Verify every song plays offline",
+        "Verify download progress, cancel and delete work"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F103",
+      "priority": "P2",
+      "area": "downloads",
+      "title": "Storage limit for downloads",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Set the downloads limit and exceed it",
+        "Verify a clear message and no partial files left behind"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F104",
+      "priority": "P2",
+      "area": "desktop-ui",
+      "title": "Desktop installer (MSI)",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Run ./gradlew :apps:desktop:packageMsi",
+        "Install on a clean Windows 11 VM and verify the app launches from the Start menu with its icon"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F105",
+      "priority": "P2",
+      "area": "desktop-ui",
+      "title": "Linux MPRIS and macOS Now Playing",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "On Linux, verify playerctl controls playback",
+        "On macOS, verify the Now Playing widget shows the track"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F106",
+      "priority": "P2",
+      "area": "setup",
+      "title": "Signed release workflow with android-v* and desktop-v* tags",
+      "platforms": [
+        "repo"
+      ],
+      "steps": [
+        "Push tag android-v0.1.0 and verify only a signed APK is released",
+        "Push tag desktop-v0.1.0 and verify only the desktop installer is released"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F107",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Unified library merging duplicates across sources",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Have the same song in YT and Spotify playlists",
+        "Verify Library > Songs shows it once with both badges"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F108",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Word-by-word lyrics and translation",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Play a song with word-level lyrics and verify word fill",
+        "Tap Translate and verify translated lines below the originals"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F109",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Full-screen karaoke lyrics mode",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open lyrics and tap full screen",
+        "Verify large centred lines with the art background"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F110",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Phone-desktop handoff and sync over LAN",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Pair phone and desktop with a 6-digit code",
+        "Move playback from phone to desktop and verify it continues at the same position"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F111",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Scrobbling to Last.fm and ListenBrainz",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Connect Last.fm and play a song past 50%",
+        "Verify the scrobble appears on Last.fm"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F112",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Yearly recap from local history",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "With a year of history, open Recap",
+        "Verify top artists, songs and minutes listened"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F113",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Sleep timer",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Set a 15 min sleep timer",
+        "Verify playback fades out and stops after 15 min"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F114",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Equaliser",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Open the EQ and pick Bass boost",
+        "Verify the audible change and that it persists after a restart"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F115",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Playback speed for long tracks and podcasts",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Set speed to 1.5x",
+        "Verify pitch is preserved"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F116",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Android home-screen widget",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Add the widget",
+        "Verify art, title and play/pause controls work"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F117",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Desktop mini player window",
+      "platforms": [
+        "desktop"
+      ],
+      "steps": [
+        "Open the mini player from the menu",
+        "Verify an always-on-top small window with controls"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F118",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Song recognition",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Tap Recognise while music plays nearby",
+        "Verify the song is identified and can be played"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F119",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Share via song.link",
+      "platforms": [
+        "android",
+        "desktop"
+      ],
+      "steps": [
+        "Share a song",
+        "Verify the shared link is a song.link URL that opens in other apps"
+      ],
+      "status": "failing"
+    },
+    {
+      "id": "F120",
+      "priority": "P3",
+      "area": "extras",
+      "title": "Smart playback: pause on mute, resume on Bluetooth",
+      "platforms": [
+        "android"
+      ],
+      "steps": [
+        "Mute the volume and verify it pauses",
+        "Reconnect Bluetooth headphones and verify it resumes"
+      ],
+      "status": "failing"
+    }
+  ]
+}
