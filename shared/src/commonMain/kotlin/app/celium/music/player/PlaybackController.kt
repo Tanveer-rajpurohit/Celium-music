@@ -25,9 +25,18 @@ data class NowPlaying(
     val player: PlayerState,
     val error: String? = null,
     val queue: PlayQueue,
+    /** Restored after a restart and not started yet: show it paused at the saved position. */
+    val restored: Boolean = false,
+    val restoredPositionMs: Long = 0,
 )
 
-private data class Session(val queue: PlayQueue = PlayQueue(), val resolving: Boolean = false, val error: String? = null)
+private data class Session(
+    val queue: PlayQueue = PlayQueue(),
+    val resolving: Boolean = false,
+    val error: String? = null,
+    /** Restored from a previous run and not started yet. */
+    val restored: Boolean = false,
+)
 
 /**
  * Owns the queue and drives the platform player (F019–F022):
@@ -48,14 +57,41 @@ class PlaybackController(
     private val session = MutableStateFlow(Session())
     private val cache = StreamCache(now)
     private var playJob: Job? = null
+    /** Position to seek to when a restored song is first played (F026). */
+    private var pendingSeekMs: Long = 0
+    /** Called when the queue changes or every few seconds while playing, so it can be saved (F026). */
+    var onPersist: ((PlayQueue, Long) -> Unit)? = null
     private var radioJob: Job? = null
     var autoplay: Boolean = true
 
-    init { player.setListener(this) }
+    init {
+        player.setListener(this)
+        // Save the queue whenever it changes.
+        scope.launch { session.collect { s -> if (!s.queue.isEmpty) onPersist?.invoke(s.queue, player.state.value.positionMs) } }
+        // Save the position every ~5 s of playback and on pause.
+        scope.launch {
+            var lastSaved = 0L
+            player.state.collect { p ->
+                val q = session.value.queue
+                if (q.isEmpty) return@collect
+                if (p.status == PlaybackStatus.Paused || kotlin.math.abs(p.positionMs - lastSaved) >= 5_000) {
+                    lastSaved = p.positionMs
+                    onPersist?.invoke(q, p.positionMs)
+                }
+            }
+        }
+    }
+
+    /** Shows a saved queue without playing; the first Play resumes at [positionMs] (F026). */
+    fun restore(queue: PlayQueue, positionMs: Long) {
+        if (queue.isEmpty || !session.value.queue.isEmpty) return
+        pendingSeekMs = positionMs
+        session.value = Session(queue = queue, restored = true)
+    }
 
     val nowPlaying: StateFlow<NowPlaying?> = combine(session, player.state) { s, p ->
         s.queue.current?.let {
-            NowPlaying(it.song, s.resolving, p, s.error ?: p.error?.let { "Couldn't play this song. Try another one." }, s.queue)
+            NowPlaying(it.song, s.resolving, p, s.error ?: p.error?.let { "Couldn't play this song. Try another one." }, s.queue, s.restored, pendingSeekMs)
         }
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -108,6 +144,7 @@ class PlaybackController(
     fun togglePause() {
         val s = session.value
         when {
+            s.restored -> startCurrent() // first play after a restart resumes at the saved spot
             s.error != null && s.queue.current != null -> startCurrent() // retry
             player.state.value.status == PlaybackStatus.Playing -> player.pause()
             player.state.value.status == PlaybackStatus.Ended -> player.seekTo(0).also { player.resume() }
@@ -120,8 +157,13 @@ class PlaybackController(
     fun stop() {
         playJob?.cancel(); radioJob?.cancel()
         player.stop()
+        pendingSeekMs = 0
         session.value = Session()
+        onClear?.invoke()
     }
+
+    /** Called when the queue is cleared, so the saved copy is removed too. */
+    var onClear: (() -> Unit)? = null
 
     // --- Player events (also from notification / lock screen buttons) ---
 
@@ -170,7 +212,9 @@ class PlaybackController(
         val entry = queue.current ?: return
         playJob?.cancel()
         player.stop()
-        session.update { it.copy(resolving = true, error = null) }
+        val seekTo = if (session.value.restored) pendingSeekMs else 0L
+        pendingSeekMs = 0
+        session.update { it.copy(resolving = true, error = null, restored = false) }
         playJob = scope.launch {
             val stream = cache.get(entry.song.videoId) ?: when (val r = safeResolve(entry.song.videoId)) {
                 is Resolved.Ok -> r.stream.also(cache::put)
@@ -186,6 +230,7 @@ class PlaybackController(
                 return@launch
             }
             player.play(stream, TrackMeta(TitleCleaner.clean(entry.song.title), entry.song.artistLine, entry.song.thumbnailUrl))
+            if (seekTo > 0) player.seekTo(seekTo)
             session.update { it.copy(resolving = false) }
             prefetchNext()
             if (queue.upNext.isEmpty() && autoplay && queue.repeat == RepeatMode.Off) {

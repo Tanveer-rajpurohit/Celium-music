@@ -1,8 +1,12 @@
 package app.celium.music.sources.ytmusic
 
+import kotlinx.serialization.Serializable
+
 /** Link to another YouTube Music page (album, playlist, artist, mood). */
+@Serializable
 data class BrowseRef(val browseId: String, val params: String? = null)
 
+@Serializable
 data class ArtistRef(val name: String, val id: String?)
 
 /** Something shown in a shelf. */
@@ -13,6 +17,7 @@ sealed interface MusicItem {
     val thumbnailUrl: String?
 
     /** A playable track. [isVideo] = music video (OMV/UGC) rather than the audio-track version (ATV). */
+    @Serializable
     data class Song(
         val videoId: String,
         override val title: String,

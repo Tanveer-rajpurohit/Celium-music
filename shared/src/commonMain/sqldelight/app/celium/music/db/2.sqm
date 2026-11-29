@@ -1,0 +1,6 @@
+-- v2 -> v3: saved play queue.
+CREATE TABLE queue_item (
+    position INTEGER NOT NULL PRIMARY KEY,
+    origin TEXT NOT NULL,
+    song_json TEXT NOT NULL
+);

@@ -458,7 +458,11 @@
         "Play a song to 1:30 and force-quit the app",
         "Reopen and verify the same song and queue are shown paused at 1:30"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Queue, index, position and repeat saved to the DB (queue_item + setting, migration 2.sqm). Restored paused on launch; first Play resumes at the saved spot (tests). Needs phone check."
     },
     {
       "id": "F027",

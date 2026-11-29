@@ -110,6 +110,17 @@ class PlaybackControllerTest {
         assertEquals(setOf("f1", "f2"), c.queue.upNext.map { it.song.videoId }.toSet())
     }
 
+    @Test fun restoredQueueResumesAtSavedPosition() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.restore(PlayQueue().start(listOf(song("a"), song("b")), 1), positionMs = 90_000)
+        advanceUntilIdle()
+        assertTrue(p.played.isEmpty(), "restored queue must not auto-play")
+        assertEquals(true, c.nowPlaying.value?.restored)
+        c.togglePause(); advanceUntilIdle()
+        assertEquals(listOf("b"), p.played)
+        assertEquals(90_000, p.state.value.positionMs)
+    }
+
     @Test fun previousRestartsAfterThreeSeconds() = runTest {
         val p = FakeAudioPlayer(); val c = controller(p)
         c.playAll(listOf(song("a"), song("b")), start = 1); advanceUntilIdle()

@@ -1,0 +1,15 @@
+-- The play queue, saved so it survives an app restart (F026). Position/index live in `setting`.
+CREATE TABLE queue_item (
+    position INTEGER NOT NULL PRIMARY KEY,
+    origin TEXT NOT NULL,
+    song_json TEXT NOT NULL
+);
+
+all:
+SELECT * FROM queue_item ORDER BY position;
+
+clear:
+DELETE FROM queue_item;
+
+insert:
+INSERT INTO queue_item (position, origin, song_json) VALUES (?, ?, ?);

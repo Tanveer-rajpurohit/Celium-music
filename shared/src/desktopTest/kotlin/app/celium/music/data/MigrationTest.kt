@@ -21,10 +21,23 @@ class MigrationTest {
             close()
         }
         val db = createDesktopDatabase(file)
-        assertEquals(2L, CeliumDatabase.Schema.version)
+        assertEquals(3L, CeliumDatabase.Schema.version)
         assertEquals("CgtOld00000000000000", SqlGuestSessionStore(db, Dispatchers.IO).latestUsable()?.visitorData)
         val settings = SettingsStore(db, Dispatchers.IO)
         settings.setLanguages(listOf("hi", "pa"))
         assertEquals(listOf("hi", "pa"), settings.languages("US").map { it.code })
+    }
+
+    @Test
+    fun queueSurvivesReopen() = runTest {
+        val file = Files.createTempFile("celium-q", ".db").toFile().apply { delete(); deleteOnExit() }
+        fun store(): QueueStore { val db = createDesktopDatabase(file); return QueueStore(db, SettingsStore(db, Dispatchers.IO), Dispatchers.IO) }
+        val songs = listOf("a", "b", "c").map { app.celium.music.sources.ytmusic.MusicItem.Song(it, "Song $it", emptyList(), thumbnailUrl = null) }
+        store().save(app.celium.music.player.PlayQueue().start(songs, 1).withRepeat(app.celium.music.player.RepeatMode.All), 42_000)
+        val loaded = store().load()!!
+        assertEquals(listOf("a", "b", "c"), loaded.queue.entries.map { it.song.videoId })
+        assertEquals("b", loaded.queue.current?.song?.videoId)
+        assertEquals(42_000, loaded.positionMs)
+        assertEquals(app.celium.music.player.RepeatMode.All, loaded.queue.repeat)
     }
 }

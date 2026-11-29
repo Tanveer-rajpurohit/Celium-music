@@ -1,5 +1,6 @@
 package app.celium.music
 
+import app.celium.music.data.QueueStore
 import app.celium.music.data.SettingsStore
 import app.celium.music.data.SqlGuestSessionStore
 import app.celium.music.sources.ytmusic.LanguageMixes
@@ -82,6 +83,8 @@ class AppContainer(
         now = { Clock.System.now().toEpochMilliseconds() },
     )
 
+    val queueStore = QueueStore(database, settings, io)
+
     /** Plain client for album art (image CDNs need no YouTube headers and get no cookies). */
     val imageHttp = HttpClient(httpEngine)
 
@@ -89,6 +92,12 @@ class AppContainer(
     fun onAppStart(onError: (Throwable) -> Unit) {
         scope.launch {
             runCatching { guestSessions.current() }.onFailure(onError)
+        }
+        // Restore the last queue (shown paused), then keep the saved copy up to date (F026).
+        scope.launch {
+            runCatching { queueStore.load() }.getOrNull()?.let { playback.restore(it.queue, it.positionMs) }
+            playback.onPersist = { q, pos -> scope.launch { runCatching { queueStore.save(q, pos) } } }
+            playback.onClear = { scope.launch { runCatching { queueStore.clear() } } }
         }
     }
 }
