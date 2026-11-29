@@ -1,0 +1,26 @@
+package app.celium.music.android
+
+import android.app.Application
+import android.content.pm.ApplicationInfo
+import android.util.Log
+import app.celium.music.AppContainer
+import app.celium.music.data.createAndroidDatabase
+import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.Dispatchers
+
+class CeliumApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        container = AppContainer(
+            database = createAndroidDatabase(this),
+            httpEngine = OkHttp.create(),
+            io = Dispatchers.IO,
+            debugNetworkLog = if (debuggable) { e -> Log.d("CeliumNet", "${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
+        )
+        container.onAppStart { e -> Log.w("Celium", "Guest session setup failed: ${e.message}") }
+    }
+}

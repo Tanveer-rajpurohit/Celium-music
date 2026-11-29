@@ -5,13 +5,28 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.celium.music.App
+import app.celium.music.AppContainer
+import app.celium.music.data.createDesktopDatabase
+import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.Dispatchers
 
-fun main() = application {
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "Celium Music",
-        state = rememberWindowState(width = 1280.dp, height = 820.dp),
-    ) {
-        App()
+fun main() {
+    val debugNetwork = System.getProperty("celium.debugNetwork") == "true"
+    val container = AppContainer(
+        database = createDesktopDatabase(),
+        httpEngine = OkHttp.create(),
+        io = Dispatchers.IO,
+        debugNetworkLog = if (debugNetwork) { e -> println("[net] ${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
+    )
+    container.onAppStart { e -> System.err.println("Guest session setup failed: ${e.message}") }
+
+    application {
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "Celium Music",
+            state = rememberWindowState(width = 1280.dp, height = 820.dp),
+        ) {
+            App()
+        }
     }
 }

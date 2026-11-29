@@ -33,7 +33,7 @@ A personal music app for **Android and desktop** (Windows first, then macOS and 
 | UI | Compose Multiplatform (Android + desktop JVM) | One UI codebase. Proven by Echo's compose branch and SimpMusic |
 | Glass | Kyant Backdrop `io.github.kyant0:backdrop` | Real refraction lens on Android and desktop |
 | Architecture | MVI: one immutable `State` + one sealed `Event` per screen | Same as Celium `COMPOSE.md` |
-| DI | Koin | Supports multiplatform, simple |
+| DI | Manual constructor injection (`AppContainer`); move to Koin only if it grows | Fewer dependencies, easy to follow |
 | Network | Ktor client + kotlinx-serialization | Multiplatform |
 | Database | SQLDelight (SQLite) | Multiplatform, typed SQL |
 | Images | Coil 3 | Multiplatform, disk cache |

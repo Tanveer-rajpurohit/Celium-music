@@ -4,9 +4,11 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.androidKmpLibrary)
+    alias(libs.plugins.sqldelight)
 }
 
 kotlin {
+    compilerOptions { optIn.add("kotlin.time.ExperimentalTime") }
     jvmToolchain(libs.versions.jvmToolchain.get().toInt())
 
     jvm("desktop")
@@ -33,10 +35,36 @@ kotlin {
             api(libs.lifecycle.runtime.compose)
             api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
+            implementation(libs.sqldelight.coroutines)
+            implementation(libs.ktor.client.core)
+        }
+        androidMain.dependencies {
+            implementation(libs.sqldelight.android.driver)
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.kotlinx.coroutines.android)
+        }
+        val desktopMain by getting {
+            dependencies {
+                implementation(libs.sqldelight.sqlite.driver)
+                implementation(libs.ktor.client.okhttp)
+            }
+        }
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.sqldelight.sqlite.driver)
+            }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("CeliumDatabase") {
+            packageName.set("app.celium.music.db")
         }
     }
 }

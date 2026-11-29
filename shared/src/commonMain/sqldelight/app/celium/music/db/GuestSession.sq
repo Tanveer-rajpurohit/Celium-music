@@ -1,0 +1,27 @@
+-- Guest identities issued by YouTube (SPEC §5, §7). Never linked to an account.
+CREATE TABLE guest_session (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    visitor_data TEXT NOT NULL,
+    po_token TEXT,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER NOT NULL,
+    blocked_at INTEGER
+);
+
+latestUsable:
+SELECT * FROM guest_session WHERE blocked_at IS NULL ORDER BY created_at DESC, id DESC LIMIT 1;
+
+insert:
+INSERT INTO guest_session (visitor_data, po_token, created_at, last_used_at) VALUES (?, ?, ?, ?);
+
+lastInsertedId:
+SELECT last_insert_rowid();
+
+markBlocked:
+UPDATE guest_session SET blocked_at = ? WHERE id = ?;
+
+touch:
+UPDATE guest_session SET last_used_at = ? WHERE id = ?;
+
+all:
+SELECT * FROM guest_session ORDER BY id;

@@ -7,7 +7,7 @@ Read `SPEC.md` first. Background: `docs/research/RESEARCH.md`.
 1. Read `PROGRESS.md` (last session + next step) and `features.json`.
 2. Pick **one** feature: highest priority, lowest id, status `failing`.
 3. Build it, then run **all** its steps end to end on each listed platform.
-4. Only then set `"status": "passing"`. Never edit steps to make a feature pass.
+4. Only then set `"status": "passing"` (or `"partial"` if only some platforms were checked). Never edit steps to make a feature pass.
 5. Update `PROGRESS.md` and make one focused commit per feature.
 
 ## Hard rules
@@ -28,6 +28,9 @@ Read `SPEC.md` first. Background: `docs/research/RESEARCH.md`.
 ./init.sh android         # build, install, launch debug app on a connected device
 ./init.sh test            # all unit tests
 ./init.sh check           # verify prerequisites
+CELIUM_DEBUG_NETWORK=1 CELIUM_DATA_DIR=/tmp/cm ./init.sh   # desktop with network log + throwaway data
+scripts/desktop-smoke.sh  # headless desktop run: screenshot, close, exit code (needs Xvfb, openbox, wmctrl, xdotool)
+scripts/mark.py F007 partial linux-desktop "note"           # update features.json
 ./gradlew build           # full build
 ./gradlew :shared:test    # shared logic tests
 ./gradlew :sources:ytmusic:test

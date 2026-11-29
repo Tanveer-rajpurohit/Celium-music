@@ -10,6 +10,10 @@ cd "$(dirname "$0")"
 MODE="${1:-desktop}"
 ANDROID_PKG="app.celium.music.debug"
 MIN_JAVA=21
+# Extra Gradle args for the desktop run, e.g. CELIUM_DEBUG_NETWORK=1 ./init.sh
+GRADLE_ARGS=()
+[[ "${CELIUM_DEBUG_NETWORK:-}" == "1" ]] && GRADLE_ARGS+=("-Pcelium.debugNetwork=true")
+[[ -n "${CELIUM_DATA_DIR:-}" ]] && GRADLE_ARGS+=("-Pcelium.dataDir=$CELIUM_DATA_DIR")
 
 fail() { echo "error: $*" >&2; exit 1; }
 
@@ -66,7 +70,7 @@ case "$MODE" in
     check_java; check_scaffold; check_sdk ;;
   desktop)
     check_java; check_scaffold
-    ./gradlew :apps:desktop:run ;;
+    ./gradlew :apps:desktop:run "${GRADLE_ARGS[@]}" ;;
   android)
     check_java; check_scaffold; check_sdk; check_android
     ./gradlew :apps:android:installDebug

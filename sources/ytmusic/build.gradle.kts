@@ -5,6 +5,7 @@ plugins {
 }
 
 kotlin {
+    compilerOptions { optIn.add("kotlin.time.ExperimentalTime") }
     jvmToolchain(libs.versions.jvmToolchain.get().toInt())
 
     jvm("desktop")

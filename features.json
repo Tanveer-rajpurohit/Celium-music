@@ -6,7 +6,8 @@
     "Only change status to \"passing\" after running every step end to end on each listed platform.",
     "Never edit or delete steps to make a feature pass. If a step is wrong, discuss and record it in PROGRESS.md.",
     "Platform 'repo' means the check is done on the repository or CI, not in the running app.",
-    "Record where a feature was checked in verified_on (e.g. linux-desktop, windows, android-14-pixel). Desktop features checked only on Linux still need a Windows spot-check before release."
+    "Record where a feature was checked in verified_on (e.g. linux-desktop, windows, android-14-pixel). Desktop features checked only on Linux still need a Windows spot-check before release.",
+    "Status \"partial\" means all steps passed on some listed platforms (see verified_on) and still need checking on the rest, e.g. a real Android phone. It is not \"passing\"."
   ],
   "priorities": {
     "P0": "First usable build: guest playback, default feed, search, player, core UI, errors, a11y",
@@ -99,7 +100,11 @@
         "Verify the GitHub Actions workflow runs ./gradlew build test for shared, sources and both apps",
         "Push a commit with a failing unit test and verify CI goes red"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "github-actions"
+      ],
+      "note": "Push runs go green (build, tests, lint). Not yet seen: a run on an opened PR, and a red run from a failing test."
     },
     {
       "id": "F006",
@@ -132,7 +137,11 @@
         "Verify a guest_session row is created with a non-empty visitorData",
         "Verify via debug network log that the request had no cookie or Authorization header"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Desktop: a guest_session row with a YouTube-issued visitorData is created on launch. The network log shows only Origin/Referer/User-Agent. Android needs a device check (adb logcat -s CeliumNet)."
     },
     {
       "id": "F008",
@@ -147,7 +156,11 @@
         "Verify a test asserts GuestHttpClient requests never contain cookie, Authorization or onBehalfOfUser",
         "Temporarily add a cookie to GuestHttpClient and verify the test fails"
       ],
-      "status": "failing"
+      "status": "passing",
+      "verified_on": [
+        "repo"
+      ],
+      "note": "15 ytmusic tests. Planting a cookie in GuestHttpClient made 4 of them fail."
     },
     {
       "id": "F009",

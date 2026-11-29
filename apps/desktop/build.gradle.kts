@@ -14,6 +14,14 @@ dependencies {
     implementation(projects.shared)
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.ktor.client.okhttp)
+}
+
+// Pass -Pcelium.debugNetwork=true or -Pcelium.dataDir=/path to ./gradlew :apps:desktop:run.
+tasks.withType<JavaExec>().configureEach {
+    listOf("celium.debugNetwork", "celium.dataDir").forEach { key ->
+        providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
+    }
 }
 
 compose.desktop {
