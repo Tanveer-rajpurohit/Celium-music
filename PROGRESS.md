@@ -3,9 +3,27 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Passing: **4 / 120**: F001 skeleton, F002 desktop opens on Home, F004 prerequisite messages, F008 guest-lane credential guard.
-- Partial (verified on some platforms only): F005 CI (push runs green), F007 guest session (desktop verified, Android needs a device).
-- Waiting: F003 (needs an Android phone), F006 (LICENSE/CREDITS done, needs the Settings > About screen).
+- Passing: **5 / 124**. Partial (verified on desktop or by unit tests, phone check pending): **41**. Failing: **78**.
+- Current build: **0.6.0** (versionCode 6). Phone checklist: `docs/TESTING-0.6.0.md`.
+
+---
+
+## 2026-11-29: Session 3 (overnight batch, APK 0.6.0)
+**User asked for:** player colours from the album art, real shuffle (new random order when it ends), see what plays next, tabs hide on scroll, swipe with a limit that springs back, favourite-artist onboarding with suggestions, consistent buttons with less bottom space, and the remaining features.
+
+**Done**
+- Swipe rows: rubber-band limit at 32% width, action at 22%, spring back on release. Quick picks are tap-only. Pill buttons share one style (shadow + rim); tabs slide away while scrolling down.
+- Player rewrite: glow from cover colours (Coil bitmap, 24x24 sample, hue buckets, cached), one transport row (shuffle, prev, ring play, next, repeat), Up next pill, sleep timer chips, lyrics card, max width 560 dp.
+- Shuffle starts on a random song; repeat-all with shuffle reshuffles at the end.
+- Onboarding step 2: favourite artists with per-language suggestions plus guest search; "Made for you" shelf from them; editable in Settings.
+- Search: live suggestions (250 ms debounce) and recent searches with Clear all.
+- Lyrics from LRCLIB (get, then search), synced line highlight, tap to seek, "No lyrics" state.
+- On-device recommender: personal Quick picks, On repeat, Rediscover from play history.
+- Sleep timer (minutes or end of song, 10 s fade), queue reorder buttons, offline tag on Home.
+
+**Verified:** full build + all unit tests; desktop screenshots of player (sleep chip, Up next, lyrics empty state) and search suggestions. Covers, lyrics and audio hosts are blocked from the cloud box, so colours, real lyrics and playback need the phone.
+
+**Next:** design v2 motion and shaders (mesh-gradient/heat-glow backgrounds, grain, staggered entrances, shared-element art), desktop playback (F018), downloads, Spotify/YouTube library import.
 
 ---
 

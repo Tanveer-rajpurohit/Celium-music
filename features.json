@@ -364,8 +364,11 @@
         "Choose Add to queue and verify it's at the end",
         "Drag to reorder and swipe to remove, then verify playback order follows"
       ],
-      "status": "failing",
-      "note": "Play next/add (long-press, swipe right), remove (swipe left + Undo), jump. Drag-to-reorder not built (PlayQueue.move exists)."
+      "status": "partial",
+      "note": "Up/down reorder buttons and swipe remove with undo; PlayQueue tests. Unit tests pass; phone check in docs/TESTING-0.6.0.md",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F021",
@@ -398,8 +401,11 @@
         "Set Repeat one and verify the song loops",
         "Set Repeat all and verify the queue restarts"
       ],
-      "status": "failing",
-      "note": "Shuffle keeps current song; repeat off/all/one (PlayQueueTest); toggles in player and queue."
+      "status": "partial",
+      "note": "Shuffle picks a random start; repeat-all with shuffle reshuffles at the end. Unit tests pass; phone check in docs/TESTING-0.6.0.md",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F023",
@@ -637,7 +643,11 @@
         "Verify suggestions appear within 300 ms of pausing typing",
         "Tap a suggestion and verify results load"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Seen on desktop: 'sidhu' returns suggestions (250 ms debounce). Unit tests pass; phone check in docs/TESTING-0.6.0.md"
     },
     {
       "id": "F036",
@@ -653,7 +663,11 @@
         "Open search and verify the recent queries are listed, newest first",
         "Clear one and clear all and verify both work"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Stored in settings, Clear all. Unit tests pass; phone check in docs/TESTING-0.6.0.md"
     },
     {
       "id": "F037",
@@ -888,7 +902,11 @@
         "Verify the background and accents use colours from the art",
         "Verify the colour placeholder shows before the image loads"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Player glow from cover colours; ArtColorsTest. Covers can't load on the cloud box, so the colour change needs the phone."
     },
     {
       "id": "F050",
@@ -1390,7 +1408,11 @@
         "Play 30 songs across 3 artists over a day",
         "Verify Quick picks favours those artists and includes some unplayed related songs"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Recommender (30-day half-life, early skips down-weighted) after 8+ plays. Unit tests pass; phone check in docs/TESTING-0.6.0.md"
     },
     {
       "id": "F082",
@@ -1435,7 +1457,11 @@
         "With 2 weeks of history, open Home",
         "Verify Discover has only never-played tracks, On repeat has the top played in 30 days, Rediscover has old favourites not played in 60+ days"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "On repeat and Rediscover from local history. Unit tests pass; phone check in docs/TESTING-0.6.0.md"
     },
     {
       "id": "F085",
@@ -1481,7 +1507,11 @@
         "Verify the lines highlight in time with the audio",
         "Verify a song missing on LRCLIB falls back to the next provider"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "LRCLIB get then search; LyricsTest. lrclib.net is blocked from the cloud box, so real lyrics need the phone."
     },
     {
       "id": "F088",
@@ -1495,7 +1525,11 @@
       "steps": [
         "Tap a later lyric line and verify playback jumps there"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Implemented in LyricsCard; needs phone (lyrics host blocked here)."
     },
     {
       "id": "F089",
@@ -1510,7 +1544,11 @@
         "Play an instrumental track",
         "Verify 'No lyrics for this song' instead of a blank screen"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Seen on desktop: 'No lyrics for this song.'"
     },
     {
       "id": "F090",
@@ -1881,7 +1919,11 @@
         "Set a 15 min sleep timer",
         "Verify playback fades out and stops after 15 min"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "15/30/45/60 min or end of song, 10 s fade; PlaybackController tests. Unit tests pass; phone check in docs/TESTING-0.6.0.md"
     },
     {
       "id": "F114",
