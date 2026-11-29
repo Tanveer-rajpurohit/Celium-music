@@ -144,6 +144,18 @@ class StreamResolverTest {
     }
 
     @Test
+    fun pickFormatRespectsQualityCap() {
+        val f = listOf(
+            PlayerResponse.Format(251, "a", "audio/webm", 150_000), PlayerResponse.Format(140, "b", "audio/mp4", 130_000),
+            PlayerResponse.Format(249, "c", "audio/webm", 60_000),
+        )
+        assertEquals(251, StreamResolver.pickFormat(f)?.itag)
+        assertEquals(140, StreamResolver.pickFormat(f, 135)?.itag)
+        assertEquals(249, StreamResolver.pickFormat(f, 72)?.itag)
+        assertEquals(249, StreamResolver.pickFormat(f, 10)?.itag) // nothing under the cap: smallest
+    }
+
+    @Test
     fun pickFormatSkipsDubbedTracks() {
         val dubbed = PlayerResponse.Format(251, "u1", "audio/webm", 200000, audioTrack = PlayerResponse.AudioTrack("Spanish", false))
         val original = PlayerResponse.Format(140, "u2", "audio/mp4", 128000, audioTrack = PlayerResponse.AudioTrack("English", true))

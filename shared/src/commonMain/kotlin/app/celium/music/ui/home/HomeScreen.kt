@@ -58,6 +58,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenDiagnostics: (() -> Unit)? = null,
     onOpenSearch: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onLongPress: ((MusicItem) -> Unit)? = null,
     onSwipePlayNext: ((MusicItem) -> Unit)? = null,
 ) {
@@ -67,7 +68,8 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("Home", Modifier.semantics { heading() }, style = CeliumType.Display)
                 Spacer(Modifier.weight(1f))
-                onOpenDiagnostics?.let { ActionButton("Diagnostics", onClick = it) }
+                onOpenDiagnostics?.let { ActionButton("Diagnostics", onClick = it); Spacer(Modifier.width(Space.s)) }
+                ActionButton("Settings", onClick = onOpenSettings)
             }
         }
         if (state.shelves.isEmpty() && state.loading) item("skeleton") { Skeleton() }

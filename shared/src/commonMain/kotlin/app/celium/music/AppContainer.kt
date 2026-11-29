@@ -35,6 +35,11 @@ class AppContainer(
     val audioPlayer: AudioPlayer,
     /** Debug builds show the Diagnostics screen. */
     val isDebug: Boolean,
+    /** True on mobile data (or any metered network); picks the mobile quality setting. */
+    private val isMetered: () -> Boolean = { false },
+    val appVersion: String = "dev",
+    /** Device region, used unless the user picks one in Settings. */
+    private val deviceRegion: String = "US",
     debugNetworkLog: ((NetworkLogEntry) -> Unit)? = null,
 ) {
     val scope = CoroutineScope(SupervisorJob() + io)
@@ -54,13 +59,18 @@ class AppContainer(
         http = guestHttp,
         sessions = guestSessions,
         now = { Clock.System.now().toEpochMilliseconds() },
+        maxKbps = { settings.quality(isMetered()).maxKbps },
     )
 
     /** Guest browse/search (no account) for the feed, search and album/playlist pages. */
     val guestBrowse = GuestBrowse(guestHttp, guestSessions, gl = { region })
 
-    /** Region for charts. Device locale for now; Settings > Region is F033. */
-    var region: String = "US"
+    /** Region for charts: Settings > Region, else the device's (F033). */
+    var region: String = deviceRegion
+
+    suspend fun applyRegion() {
+        region = settings.regionOverride()?.takeIf { it.isNotBlank() } ?: deviceRegion
+    }
 
     val settings = SettingsStore(database, io)
 
@@ -99,6 +109,9 @@ class AppContainer(
         }
         // Restore the last queue (shown paused), then keep the saved copy up to date (F026).
         scope.launch {
+            applyRegion()
+            playback.autoplay = settings.autoplay()
+            playback.normalize = settings.normalize()
             runCatching { queueStore.load() }.getOrNull()?.let { playback.restore(it.queue, it.positionMs) }
             playback.onPersist = { q, pos -> scope.launch { runCatching { queueStore.save(q, pos) } } }
             playback.onClear = { scope.launch { runCatching { queueStore.clear() } } }

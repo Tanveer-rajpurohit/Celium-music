@@ -23,9 +23,11 @@ class CeliumApp : Application() {
             io = Dispatchers.IO,
             audioPlayer = ExoAudioPlayer(this) { startService(Intent(this, PlaybackService::class.java)) },
             isDebug = debuggable,
+            isMetered = { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered },
+            appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "dev",
+            deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
             debugNetworkLog = if (debuggable) { e -> Log.d("CeliumNet", "${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
         )
-        container.region = java.util.Locale.getDefault().country.ifBlank { "US" }
         container.onAppStart { e -> Log.w("Celium", "Guest session setup failed: ${e.message}") }
     }
 }

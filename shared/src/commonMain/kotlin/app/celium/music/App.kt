@@ -46,6 +46,7 @@ import app.celium.music.ui.onboarding.LanguageScreen
 import app.celium.music.ui.player.PlayerScreen
 import app.celium.music.ui.queue.QueueScreen
 import app.celium.music.ui.search.SearchScreen
+import app.celium.music.ui.settings.SettingsScreen
 import app.celium.music.ui.search.SearchViewModel
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.Size
@@ -68,6 +69,7 @@ private sealed interface Route {
     data object Queue : Route
     data object Languages : Route
     data object Player : Route
+    data object Settings : Route
     data class Browse(val ref: BrowseRef, val title: String) : Route
     data class LocalPlaylist(val id: Long) : Route
 }
@@ -151,6 +153,7 @@ fun App(container: AppContainer) {
                 viewModel(key = "home$homeKey") { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
                 onOpenSearch = { tab = Tab.Search },
+                onOpenSettings = { stack.add(Route.Settings) },
                 onLongPress = longPress,
                 onSwipePlayNext = swipePlayNext,
             )
@@ -158,8 +161,10 @@ fun App(container: AppContainer) {
                 viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { tab = Tab.Home },
                 contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
             )
+            Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { homeKey++ }, onToast = { showToast(it) })
             Route.Library -> LibraryScreen(
                 library, content, onPlay = play,
+                onOpenSettings = { stack.add(Route.Settings) },
                 onOpenPlaylist = { stack.add(Route.LocalPlaylist(it.id)) },
                 onNewPlaylist = { newPlaylist() },
                 onLongPress = longPress,
@@ -190,7 +195,11 @@ fun App(container: AppContainer) {
             )
         }
 
-        if (!fullScreen) Column(Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues())) {
+        if (!fullScreen) Column(
+            Modifier.align(Alignment.BottomCenter)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, CeliumColors.Background, CeliumColors.Background)))
+                .padding(WindowInsets.navigationBars.asPaddingValues()),
+        ) {
             toast?.let { tst -> ToastBar(tst, onUndo = { tst.undo?.invoke(); toast = null }, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) }
             nowPlaying?.let { np ->
                 NowPlayingBar(

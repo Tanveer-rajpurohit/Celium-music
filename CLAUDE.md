@@ -30,7 +30,7 @@ Read `SPEC.md` first. Background: `docs/research/RESEARCH.md`.
 ./init.sh check           # verify prerequisites
 CELIUM_DEBUG_NETWORK=1 CELIUM_DATA_DIR=/tmp/cm ./init.sh   # desktop with network log + throwaway data
 scripts/desktop-smoke.sh  # headless desktop run: screenshot, close, exit code (needs Xvfb, openbox, wmctrl, xdotool)
-scripts/mark.py F007 partial linux-desktop "note"           # update features.json
+scripts/mark.py "feature title words" partial linux-desktop "note"   # update features.json (match by title, not a guessed id)
 ./gradlew build           # full build
 ./gradlew :shared:test    # shared logic tests
 ./gradlew :sources:ytmusic:test

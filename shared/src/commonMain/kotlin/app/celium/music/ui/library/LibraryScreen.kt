@@ -52,13 +52,19 @@ fun LibraryScreen(
     onSwipePlayNext: (MusicItem) -> Unit,
     onUnlike: (MusicItem.Song) -> Unit,
     onClearHistory: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
     val playlists by library.playlists.collectAsState(emptyList())
     val liked by library.liked.collectAsState(emptyList())
     val history by library.history.collectAsState(emptyList())
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        item { BasicText("Library", Modifier.padding(horizontal = Space.m).semantics { heading() }, style = CeliumType.Display) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("Library", Modifier.weight(1f).semantics { heading() }, style = CeliumType.Display)
+                ActionButton("Settings", onClick = onOpenSettings)
+            }
+        }
         item {
             Row(Modifier.padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 LibraryTab.entries.forEach { t ->

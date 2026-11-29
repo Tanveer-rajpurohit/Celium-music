@@ -14,7 +14,7 @@ data class PlayerState(
 )
 
 /** Shown in the system media controls (notification, lock screen, OS media overlay). */
-data class TrackMeta(val title: String, val artist: String, val artworkUrl: String?)
+data class TrackMeta(val title: String, val artist: String, val artworkUrl: String?, val gain: Float = 1f)
 
 /** Events from the platform player and its system media controls, handled by [PlaybackController]. */
 interface PlayerListener {

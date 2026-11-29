@@ -63,6 +63,8 @@ class PlaybackController(
     var onPersist: ((PlayQueue, Long) -> Unit)? = null
     private var radioJob: Job? = null
     var autoplay: Boolean = true
+    /** Even out loudness between songs using YouTube's loudnessDb (F025). */
+    var normalize: Boolean = true
 
     init {
         player.setListener(this)
@@ -257,7 +259,7 @@ class PlaybackController(
                 session.update { it.copy(resolving = false, error = player.unavailableReason ?: "Playback isn't available on this device yet.") }
                 return@launch
             }
-            player.play(stream, TrackMeta(TitleCleaner.clean(entry.song.title), entry.song.artistLine, entry.song.thumbnailUrl))
+            player.play(stream, TrackMeta(TitleCleaner.clean(entry.song.title), entry.song.artistLine, entry.song.thumbnailUrl, gainFor(stream.loudnessDb)))
             if (seekTo > 0) player.seekTo(seekTo)
             playing = Triple(entry.song, clock(), entry.origin.name.lowercase())
             session.update { it.copy(resolving = false) }
@@ -267,6 +269,13 @@ class PlaybackController(
                 radioJob = scope.launch { appendRadio(entry.song) }
             }
         }
+    }
+
+    /** Turns loud songs down towards the target; never boosts (avoids clipping). */
+    private fun gainFor(loudnessDb: Double?): Float {
+        if (!normalize || loudnessDb == null) return 1f
+        val g = Math10.pow((TARGET_LOUDNESS_DB - loudnessDb) / 20.0)
+        return g.coerceIn(0.2, 1.0).toFloat()
     }
 
     /** Resolves the next song while this one plays, so Next starts at once (F015). */
@@ -294,6 +303,12 @@ class PlaybackController(
 
     companion object {
         const val RADIO_BATCH = 20
+        /** YouTube reports loudness relative to its own reference; 0 dB = already at reference. */
+        private const val TARGET_LOUDNESS_DB = 0.0
         private const val MIN_RADIO = 5
     }
+}
+
+private object Math10 {
+    fun pow(x: Double): Double = kotlin.math.exp(x * kotlin.math.ln(10.0))
 }

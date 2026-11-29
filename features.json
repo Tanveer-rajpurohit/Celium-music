@@ -120,8 +120,12 @@
         "Verify CREDITS.md lists Echo Music, Metrolist, Kyant Backdrop, NewPipeExtractor and font licenses",
         "Open Settings > About in the app and verify licenses are viewable"
       ],
-      "status": "failing",
-      "note": "LICENSE and CREDITS.md done. Waiting on the Settings > About screen (step 3)."
+      "status": "partial",
+      "note": "LICENSE, CREDITS.md, and Settings > About > Licenses. Android check pending.",
+      "verified_on": [
+        "repo",
+        "linux-desktop"
+      ]
     },
     {
       "id": "F007",
@@ -247,7 +251,7 @@
         "Set the device clock past expiresAt and verify a fresh URL is resolved"
       ],
       "status": "failing",
-      "note": "This song needs sign-in / Couldn't play shown, queue moves on after 2.5 s (PlaybackControllerTest.failingSongIsSkipped). Needs device check."
+      "note": "In-memory StreamCache until expire minus 5 min; Next/back reuse it (test nextIsPrefetched). Needs device check; DB persistence later."
     },
     {
       "id": "F014",
@@ -264,7 +268,7 @@
         "Tap Next and verify audio starts in under 300 ms"
       ],
       "status": "failing",
-      "note": "In-memory StreamCache until expire (minus 5 min). Next/back reuse it (test nextIsPrefetched). Needs device check; DB persistence later."
+      "note": "Next song resolved while the current one plays (test). Device check for <300 ms start."
     },
     {
       "id": "F015",
@@ -281,7 +285,7 @@
         "Verify no account credentials were used"
       ],
       "status": "failing",
-      "note": "Next song resolved while the current one plays (test). Device check for <300 ms start."
+      "note": "'This song needs sign-in' / 'Couldn't play' shown, queue moves on after 2.5 s (test failingSongIsSkipped). Needs device check."
     },
     {
       "id": "F016",
@@ -344,7 +348,7 @@
         "Verify Previous restarts the song after 3 s, otherwise goes to the previous track"
       ],
       "status": "failing",
-      "note": "Play/pause/seek(next,prev)/restart-after-3s built and unit tested. Seek bar drag UI comes with the full player (F023)."
+      "note": "Built and unit tested; seek bar in full player. Needs phone check."
     },
     {
       "id": "F020",
@@ -361,7 +365,7 @@
         "Drag to reorder and swipe to remove, then verify playback order follows"
       ],
       "status": "failing",
-      "note": "Queue screen: play next, add to queue (long-press), remove, jump. Drag-to-reorder not built yet (PlayQueue.move exists)."
+      "note": "Play next/add (long-press, swipe right), remove (swipe left + Undo), jump. Drag-to-reorder not built (PlayQueue.move exists)."
     },
     {
       "id": "F021",
@@ -378,7 +382,7 @@
         "Verify no duplicate songs appear in the next 20"
       ],
       "status": "failing",
-      "note": "Radio from guest 'next' endpoint appended when the queue ends; skips podcasts, >10 min mixes, jukebox/mashup, already-queued songs (tests)."
+      "note": "Guest radio appended when the queue ends; official-only, no mixes/compilations/duplicates; falls back to feed songs (tests)."
     },
     {
       "id": "F022",
@@ -395,7 +399,7 @@
         "Set Repeat all and verify the queue restarts"
       ],
       "status": "failing",
-      "note": "Shuffle keeps current song; repeat off/all/one (PlayQueueTest). Toggles on the Queue screen."
+      "note": "Shuffle keeps current song; repeat off/all/one (PlayQueueTest); toggles in player and queue."
     },
     {
       "id": "F023",
@@ -447,7 +451,8 @@
         "Verify the perceived volume is similar (gain from loudnessDb applied)",
         "Turn off normalisation in Settings and verify raw volume"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Gain from loudnessDb (turns loud songs down, never boosts); toggle in Settings. VISIONOS responses often lack loudnessDb, so it may not apply. Needs listening check."
     },
     {
       "id": "F026",
@@ -482,7 +487,11 @@
         "Verify Home shows: hero, Quick picks, New releases, Top songs, Trending, Moods & genres, Celium radio mixes",
         "Tap any song and verify it plays as a guest"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Home from guest explore/charts/new releases + language mixes, official-only. Live-checked on desktop (US IP). Moods/new releases need India phone check.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F028",
@@ -498,8 +507,7 @@
         "Verify Home renders from cache in under 1 s",
         "Turn network on and verify shelves update without a full-screen spinner"
       ],
-      "status": "failing",
-      "note": "Built: DefaultFeed from guest explore/charts/new releases (+ optional albums/moods pages), shown on Home with hero, quick picks, top chart, charts, artists, videos. From the cloud IP the moods/new-albums pages 404, so those shelves need a phone check. Radio mixes not built yet."
+      "status": "failing"
     },
     {
       "id": "F029",
@@ -514,7 +522,11 @@
         "Throttle the network to 3G in a debug build",
         "Open Home on a fresh install and verify each shelf appears independently with a skeleton until loaded"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Sources load in parallel; shelves emitted as each finishes (DefaultFeedTest.shelvesAppearProgressively); skeleton while empty.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F030",
@@ -532,10 +544,10 @@
         "Verify there are no duplicate tracks across shelves"
       ],
       "status": "partial",
+      "note": "No podcasts/episodes/profiles/uploads/compilations, no duplicates, max 2 same artist in a row and 3 per shelf (tests on recorded pages).",
       "verified_on": [
         "linux-desktop"
-      ],
-      "note": "Pages load in parallel and shelves appear as each finishes (DefaultFeedTest.shelvesAppearProgressively). Skeleton shows while empty. Needs a 3G-throttled phone check."
+      ]
     },
     {
       "id": "F031",
@@ -551,10 +563,10 @@
         "Verify the Top songs shelf title and contents change to that region"
       ],
       "status": "partial",
+      "note": "Settings > Region (or device region) sets gl for guest browse; Home refreshes.",
       "verified_on": [
         "linux-desktop"
-      ],
-      "note": "Tests on recorded pages: no podcasts/episodes/profiles, no duplicate tracks across shelves, max 2 same artist in a row and max 3 per shelf. Needs a phone check on a real regional feed."
+      ]
     },
     {
       "id": "F032",
@@ -585,7 +597,11 @@
         "Verify Home shows a 'Because you like ...' radio shelf seeded from the picks",
         "Fresh install again: tap Skip and verify the default feed still appears"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "First-launch picker is for languages (seeds the mixes); Skip keeps region defaults. Genre/artist picks not built.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F034",
@@ -601,7 +617,11 @@
         "Verify results are grouped as Top result, Songs, Albums, Artists, Playlists",
         "Tap a song and verify it plays"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Guest search with Top result + Results; non-music dropped. Grouping by type (Songs/Albums/...) needs the search filters, which return nothing from the cloud IP.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F035",
@@ -649,7 +669,11 @@
         "Verify header art, Top songs, Albums, Singles, Similar artists",
         "Tap Shuffle and verify playback starts"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Artist pages open via guest browse (shelves + songs). Shuffle button plays the listed songs.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F038",
@@ -665,7 +689,11 @@
         "Tap Play and verify the tracks play in order",
         "Open a public playlist and verify the same"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Album/playlist page: header, numbered tracks, Play/Shuffle, tap plays from that song.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F039",
@@ -712,7 +740,11 @@
         "In a debug build, make the charts request fail",
         "Verify only that shelf shows 'Couldn't load. Tap to retry' and the other shelves are fine"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Failed required sources show 'Some shelves couldn't load' with Retry; other shelves stay.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F042",
@@ -727,7 +759,11 @@
         "Search for 'zzzxqqv123'",
         "Verify 'No results for \"zzzxqqv123\"' with a suggestion to check spelling"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "'No results for \"…\". Check the spelling or try fewer words.'",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F043",
@@ -742,7 +778,11 @@
         "Fresh install, open the queue panel",
         "Verify 'Nothing in your queue yet' and that the mini player is hidden"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Queue: 'Nothing in your queue yet. Play a song to start.' Mini player hidden when nothing is queued.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F044",
@@ -850,7 +890,11 @@
         "Tap each tab and verify the screen switches with scroll position kept per tab",
         "Press back on Search and verify it returns to Home"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Home/Search/Library tabs with their own back stacks; current tab pops to root; Back returns to Home.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F051",
@@ -879,11 +923,7 @@
         "Verify no clipped text or overlapping controls",
         "Rotate the player to landscape and verify the art and controls sit side by side"
       ],
-      "status": "partial",
-      "verified_on": [
-        "linux-desktop"
-      ],
-      "note": "Bottom tabs Home/Search/Library, each with its own back stack; tapping the current tab pops to its root; Back goes to Home. Glass styling in design pass."
+      "status": "failing"
     },
     {
       "id": "F053",
@@ -1214,7 +1254,11 @@
         "Create a playlist 'Gym', add 3 songs, rename it, remove a song, then delete it",
         "Verify every step persists after an app restart"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Create/rename/delete/add (long-press > Add to playlist), remove by swipe-left with Undo; persisted (migration 3.sqm). Desktop create checked.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F075",
@@ -1229,7 +1273,11 @@
         "As a guest, like 3 songs",
         "Verify they appear in Library > Liked songs"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Long-press > Like or ♡ in the player; Library > Liked songs; swipe-left to unlike with Undo.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F076",
@@ -1259,7 +1307,11 @@
         "Play 5 songs and open Library > History",
         "Verify they're grouped by day, newest first, and can be cleared"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Grouped Today/Yesterday/date, newest first, Clear history; 'skipped' tag for early skips.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F078",
@@ -1274,7 +1326,11 @@
         "Fresh install, open Library",
         "Verify a friendly empty state with 'Sign in to YouTube Music' and 'Import from Spotify' actions, both optional"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Friendly empty states. Sign in / Import actions are not shown because those features don't exist yet.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F079",
@@ -1290,10 +1346,10 @@
         "Verify play_event rows with completed=true and skippedEarly=true respectively"
       ],
       "status": "partial",
+      "note": "play_event: ms played, completed, skipped (<30 s, unfinished), start reason (test playEventsRecordCompletionAndSkips).",
       "verified_on": [
         "linux-desktop"
-      ],
-      "note": "Local playlists: create, rename, delete, add (long-press > Add to playlist), remove by swipe-left with Undo. Persisted in DB (migration 3.sqm). Desktop: create checked."
+      ]
     },
     {
       "id": "F080",
@@ -1307,11 +1363,7 @@
         "Run ./gradlew :shared:test",
         "Verify tests cover decay half-life, skip penalty and like boost"
       ],
-      "status": "partial",
-      "verified_on": [
-        "linux-desktop"
-      ],
-      "note": "Like without account: long-press > Like, or ♡ in the player; Library > Liked songs; swipe-left to unlike with Undo."
+      "status": "failing"
     },
     {
       "id": "F081",
@@ -1341,11 +1393,7 @@
         "Build history across two clearly different genres",
         "Verify at least two Daily Mixes, each matching one genre"
       ],
-      "status": "partial",
-      "verified_on": [
-        "linux-desktop"
-      ],
-      "note": "History tab grouped by Today/Yesterday/date, newest first, Clear history. Shows 'skipped' for early skips."
+      "status": "failing"
     },
     {
       "id": "F083",
@@ -1360,11 +1408,7 @@
         "Have a high-affinity artist with a release in the last 14 days",
         "Verify the release appears in 'New for you'"
       ],
-      "status": "partial",
-      "verified_on": [
-        "linux-desktop"
-      ],
-      "note": "Empty states for playlists/liked/history. Spec mentions Sign in / Import actions: those features don't exist yet, so they're not shown (no fake buttons)."
+      "status": "failing"
     },
     {
       "id": "F084",
@@ -1379,11 +1423,7 @@
         "With 2 weeks of history, open Home",
         "Verify Discover has only never-played tracks, On repeat has the top played in 30 days, Rediscover has old favourites not played in 60+ days"
       ],
-      "status": "partial",
-      "verified_on": [
-        "linux-desktop"
-      ],
-      "note": "play_event rows: ms played, completed, skipped (<30 s, not finished), start reason (user/album/autoplay). Controller test playEventsRecordCompletionAndSkips."
+      "status": "failing"
     },
     {
       "id": "F085",
@@ -1503,7 +1543,11 @@
         "Set Wi-Fi to High and mobile data to Low",
         "Verify itag 251 on Wi-Fi and a lower bitrate on mobile data"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "High/Normal/Data saver caps the bitrate picked (test pickFormatRespectsQualityCap); metered network = mobile setting (Android ConnectivityManager).",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F093",
@@ -1549,7 +1593,11 @@
         "Open Settings and verify sections: Account, Playback, Region, Appearance, Storage, About",
         "Verify every toggle changes behaviour (no dead settings)"
       ],
-      "status": "failing"
+      "status": "partial",
+      "note": "Languages, Region, Playback (Wi-Fi/mobile quality, even out volume, autoplay), Storage (clear history), About (version, licenses). Each option changes behaviour.",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F096",

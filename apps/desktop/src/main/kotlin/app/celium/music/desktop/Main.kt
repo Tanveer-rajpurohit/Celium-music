@@ -19,9 +19,10 @@ fun main() {
         io = Dispatchers.IO,
         audioPlayer = UnavailableAudioPlayer(),
         isDebug = System.getProperty("celium.debug") != "false",
+        appVersion = System.getProperty("celium.version") ?: "dev",
+        deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
         debugNetworkLog = if (debugNetwork) { e -> println("[net] ${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
     )
-    container.region = java.util.Locale.getDefault().country.ifBlank { "US" }
     container.onAppStart { e -> System.err.println("Guest session setup failed: ${e.message}") }
 
     application {

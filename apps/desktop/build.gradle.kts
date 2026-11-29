@@ -19,6 +19,7 @@ dependencies {
 
 // Pass -Pcelium.debugNetwork=true or -Pcelium.dataDir=/path to ./gradlew :apps:desktop:run.
 tasks.withType<JavaExec>().configureEach {
+    systemProperty("celium.version", providers.gradleProperty("VERSION").get())
     listOf("celium.debugNetwork", "celium.dataDir").forEach { key ->
         providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
     }

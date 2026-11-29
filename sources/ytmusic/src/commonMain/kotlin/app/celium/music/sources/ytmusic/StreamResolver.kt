@@ -59,6 +59,8 @@ class StreamResolver(
     private val clients: List<YouTubeClient> = ClientConfig.GUEST_STREAM_CLIENTS,
     private val hl: String = "en",
     private val gl: () -> String = { "US" },
+    /** Highest audio bitrate to pick, in kbps (quality setting, F102). */
+    private val maxKbps: suspend () -> Int = { Int.MAX_VALUE },
 ) {
     suspend fun resolve(videoId: String): ResolveResult {
         val attempts = mutableListOf<ResolveAttempt>()
@@ -106,7 +108,7 @@ class StreamResolver(
         val base = ResolveAttempt(client.clientName, status?.status, status?.reason)
         if (status?.status != "OK") return base to null
 
-        val format = pickFormat(response.streamingData?.adaptiveFormats.orEmpty())
+        val format = pickFormat(response.streamingData?.adaptiveFormats.orEmpty(), maxKbps())
             ?: return base.copy(error = "No direct audio format") to null
         val url = format.url!!
         val headers = mapOf(HttpHeaders.UserAgent to client.userAgent)
@@ -161,10 +163,13 @@ class StreamResolver(
         private const val EXPIRY_MARGIN_S = 5 * 60L
 
         /** Highest-bitrate original audio track with a direct URL; Opus wins ties (SPEC §3.2 research). */
-        fun pickFormat(formats: List<PlayerResponse.Format>): PlayerResponse.Format? {
+        fun pickFormat(formats: List<PlayerResponse.Format>, maxKbps: Int = Int.MAX_VALUE): PlayerResponse.Format? {
             val audio = formats.filter { it.isAudio && it.url != null }
             val originals = audio.filter { it.isOriginal }.ifEmpty { audio }
-            return originals.maxWithOrNull(compareBy<PlayerResponse.Format> { it.bitrate }.thenBy { if (it.isOpus) 1 else 0 })
+            val best = compareBy<PlayerResponse.Format> { it.bitrate }.thenBy { if (it.isOpus) 1 else 0 }
+            val capped = originals.filter { it.bitrate <= maxKbps.toLong() * 1000 }
+            // Under the cap pick the best; if everything is above it, pick the smallest.
+            return capped.maxWithOrNull(best) ?: originals.minByOrNull { it.bitrate }
         }
     }
 }

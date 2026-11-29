@@ -7,6 +7,13 @@ import app.celium.music.sources.ytmusic.MusicLanguage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
+/** Stream quality choice (F102). [maxKbps] caps the audio bitrate. */
+enum class AudioQuality(val label: String, val maxKbps: Int) {
+    High("High (best available)", Int.MAX_VALUE),
+    Normal("Normal (about 128 kbps)", 135),
+    Low("Data saver (about 64 kbps)", 72),
+}
+
 /** Settings persisted in the `setting` table. */
 class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDispatcher) {
     private val q get() = db.settingQueries
@@ -23,6 +30,20 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
 
     suspend fun setLanguages(codes: List<String>) = put(LANGUAGES, codes.joinToString(","))
 
+    suspend fun regionOverride(): String? = get(REGION)
+    suspend fun setRegion(code: String?) = put(REGION, code.orEmpty())
+
+    suspend fun quality(metered: Boolean): AudioQuality =
+        get(if (metered) QUALITY_MOBILE else QUALITY_WIFI)?.let { runCatching { AudioQuality.valueOf(it) }.getOrNull() }
+            ?: if (metered) AudioQuality.Normal else AudioQuality.High
+    suspend fun setQuality(metered: Boolean, q: AudioQuality) = put(if (metered) QUALITY_MOBILE else QUALITY_WIFI, q.name)
+
+    suspend fun normalize(): Boolean = get(NORMALIZE) != "false"
+    suspend fun setNormalize(on: Boolean) = put(NORMALIZE, on.toString())
+
+    suspend fun autoplay(): Boolean = get(AUTOPLAY) != "false"
+    suspend fun setAutoplay(on: Boolean) = put(AUTOPLAY, on.toString())
+
     /** Artist name -> id cache for language mixes. */
     val artistIds: ArtistIdCache = object : ArtistIdCache {
         override suspend fun get(name: String) = this@SettingsStore.get("artist_id:${name.lowercase()}")
@@ -32,5 +53,10 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
     private companion object {
         const val ONBOARDING_DONE = "onboarding_done"
         const val LANGUAGES = "languages"
+        const val REGION = "region"
+        const val QUALITY_WIFI = "quality_wifi"
+        const val QUALITY_MOBILE = "quality_mobile"
+        const val NORMALIZE = "normalize"
+        const val AUTOPLAY = "autoplay"
     }
 }

@@ -86,6 +86,7 @@ class ExoAudioPlayer(
                 )
                 .build()
             _state.value = PlayerState(PlaybackStatus.Buffering, title = meta.title)
+            exo.volume = meta.gain
             exo.setMediaSource(ProgressiveMediaSource.Factory(http).createMediaSource(item))
             exo.prepare()
             exo.playWhenReady = true
