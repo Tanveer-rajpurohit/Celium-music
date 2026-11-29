@@ -28,7 +28,7 @@
         "Run ./gradlew build and verify it succeeds with no warnings treated as errors failing",
         "Verify every dependency version is pinned in gradle/libs.versions.toml"
       ],
-      "status": "failing"
+      "status": "passing"
     },
     {
       "id": "F002",

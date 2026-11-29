@@ -27,6 +27,15 @@ check_scaffold() {
   echo "ok: Gradle wrapper"
 }
 
+check_sdk() {
+  if [[ -f local.properties ]] && grep -q '^sdk.dir=' local.properties; then
+    echo "ok: Android SDK (local.properties)"; return
+  fi
+  local sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+  [[ -n "$sdk" && -d "$sdk" ]] || fail "Android SDK not found. Set ANDROID_HOME, or create local.properties with sdk.dir=/path/to/sdk."
+  echo "ok: Android SDK ($sdk)"
+}
+
 check_android() {
   command -v adb >/dev/null 2>&1 || fail "adb not found. Install Android SDK platform-tools and add them to PATH."
   local devices
@@ -37,16 +46,16 @@ check_android() {
 
 case "$MODE" in
   check)
-    check_java; check_scaffold ;;
+    check_java; check_scaffold; check_sdk ;;
   desktop)
     check_java; check_scaffold
     ./gradlew :apps:desktop:run ;;
   android)
-    check_java; check_scaffold; check_android
+    check_java; check_scaffold; check_sdk; check_android
     ./gradlew :apps:android:installDebug
     adb shell monkey -p "$ANDROID_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null ;;
   test)
-    check_java; check_scaffold
+    check_java; check_scaffold; check_sdk
     ./gradlew test ;;
   *)
     fail "Unknown mode '$MODE'. Use: desktop | android | test | check" ;;

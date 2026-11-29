@@ -3,8 +3,24 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Features passing: **0 / 120** (P0 0/65 · P1 0/31 · P2 0/10 · P3 0/14)
-- App code: **not started**. `./init.sh` reports that the scaffold is missing until F001 is done.
+- Features passing: **1 / 120** (P0 1/65 · P1 0/31 · P2 0/10 · P3 0/14)
+- App code: Gradle skeleton builds. The app shows only a placeholder screen.
+
+---
+
+## 2026-11-29: Session 2 (F001 skeleton)
+**Done: F001 Gradle multiplatform skeleton (passing)**
+- Gradle 9.9.3 wrapper, Kotlin 2.4.21, Compose Multiplatform 1.12.2, AGP 9.5.3. All pinned in `gradle/libs.versions.toml`.
+- Modules: `apps/android` (AGP 9, built-in Kotlin), `apps/desktop` (Compose desktop), `shared` + `sources/{ytmusic,spotify,lyrics}` (KMP: `jvm("desktop")` + `com.android.kotlin.multiplatform.library`).
+- `init.sh check` now also checks for the Android SDK (`ANDROID_HOME` or `local.properties`).
+- Verified: a fresh clone with `ANDROID_HOME` set runs `./gradlew build` successfully (both apps, all tests, lint). There are no inline versions in module builds.
+
+**Environment**
+- Created a "Celium" cloud environment that allows `dl.google.com` (Google Maven + SDK) and `music.youtube.com`.
+- Android SDK installed at `/opt/android-sdk` (platform 37, build-tools 37). `local.properties` is git-ignored.
+- One Gradle deprecation warning (`Configuration.setVisible`) comes from a plugin, not our scripts.
+
+**Next:** F002 (desktop window opens on Home), F003 (Android install; needs a real device).
 
 ---
 
