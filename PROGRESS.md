@@ -9,6 +9,22 @@ Newest session first. Each entry: what changed, what's verified, what's next, bl
 
 ---
 
+## 2026-11-29: Session 2 (continued: default feed + search, APK 0.2.0)
+**Done**
+- `BrowseParser`: lenient InnerTube parser (carousels, lists, grids, playlists, search cards/sections, mood buttons). Drops podcasts, episodes and user profiles. Tested on 6 recorded guest responses in `sources/ytmusic/src/desktopTest/resources/fixtures/`.
+- `GuestBrowse`: guest browse and search (WEB_REMIX, no cookie).
+- `DefaultFeed` (SPEC §4): explore + charts + new releases, plus optional new-albums/moods pages (they 404 from some networks). Fetched in parallel, shelves emitted as ready, top chart playlist picked by score (not "Live" or genre charts). Max 2 same artist in a row and max 3 per shelf, de-duplicated across shelves. 8 tests.
+- `TitleCleaner`: display-only removal of "(Official Music Video)", "| Visualizer" and similar.
+- UI (simple for now; real design is F046+): Home feed shelves, album/playlist/artist/mood page, guest search, now-playing bar, back stack. Coil 3 for images.
+- Debug APK 0.2.0 sent to the user.
+
+**Notes**
+- The guest home (`FEmusic_home`) for a new visitor is podcasts + a taste builder, so it's not used.
+- On the cloud box, image hosts are blocked (art shows grey) and the user prefers not to approve more env changes from mobile. Don't request env changes; verify visuals on the phone.
+- User feedback: current UI is fine as a placeholder; the full design pass comes later.
+
+---
+
 ## 2026-11-29: Session 2 (continued: Diagnostics + phone APK)
 **Done**
 - `StreamResolver` (sources/ytmusic): tries `ClientConfig.GUEST_STREAM_CLIENTS` in order with the guest visitorData. Picks the highest-bitrate original audio (Opus wins ties). Probes the first 512 KB plus a late range at 1.1 MB (catches preview-only streams). Rotates the guest session once on a bot check. Reports every attempt. 11 tests, including one checking that no player body contains `onBehalfOfUser`.

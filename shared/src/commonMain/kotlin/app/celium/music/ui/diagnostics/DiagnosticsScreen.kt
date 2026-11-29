@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.celium.music.player.PlaybackStatus
 import app.celium.music.sources.ytmusic.ResolveAttempt
+import app.celium.music.ui.components.ActionButton
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
 import app.celium.music.ui.theme.Radius
@@ -147,16 +148,4 @@ private fun Line(label: String, value: String) = Row {
     BasicText(value, style = CeliumType.Body)
 }
 
-@Composable
-fun ActionButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    BasicText(
-        text,
-        modifier
-            .clip(RoundedCornerShape(Radius.s))
-            .background(if (enabled) CeliumColors.SurfaceRaised else Color.Transparent)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = Space.m, vertical = 14.dp),
-        style = CeliumType.Body.copy(color = if (enabled) CeliumColors.TextPrimary else CeliumColors.TextSecondary),
-    )
-}
+

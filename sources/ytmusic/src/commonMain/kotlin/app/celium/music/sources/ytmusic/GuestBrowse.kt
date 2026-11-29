@@ -1,0 +1,57 @@
+package app.celium.music.sources.ytmusic
+
+import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import kotlinx.serialization.Serializable
+
+class BrowseException(val httpStatus: Int?, message: String) : Exception(message)
+
+@Serializable
+private data class BrowseBody(val context: GuestContext, val browseId: String, val params: String? = null)
+
+@Serializable
+private data class SearchBody(val context: GuestContext, val query: String, val params: String? = null)
+
+/**
+ * Guest browse and search on music.youtube.com (WEB_REMIX client, no cookie). Used for the
+ * default feed, search and album/playlist/mood pages, so none of it needs an account.
+ */
+class GuestBrowse(
+    private val http: HttpClient,
+    private val sessions: GuestSessionManager,
+    private val hl: () -> String = { "en" },
+    private val gl: () -> String = { "US" },
+) {
+    suspend fun browse(ref: BrowseRef): BrowsePage {
+        val visitor = sessions.current().visitorData
+        val body = GuestJson.encodeToString(BrowseBody.serializer(), BrowseBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), ref.browseId, ref.params))
+        return BrowseParser.parsePage(post("browse", visitor, body))
+    }
+
+    suspend fun search(query: String): BrowsePage {
+        val visitor = sessions.current().visitorData
+        val body = GuestJson.encodeToString(SearchBody.serializer(), SearchBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), query))
+        return BrowseParser.parsePage(post("search", visitor, body))
+    }
+
+    private suspend fun post(endpoint: String, visitor: String, body: String): String {
+        val client = ClientConfig.WEB_REMIX
+        val res = http.post(ClientConfig.API_BASE + "$endpoint?prettyPrint=false") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.UserAgent, client.userAgent)
+            header("X-YouTube-Client-Name", client.clientId)
+            header("X-YouTube-Client-Version", client.clientVersion)
+            header("X-Goog-Visitor-Id", visitor)
+            setBody(body)
+        }
+        if (!res.status.isSuccess()) throw BrowseException(res.status.value, "YouTube Music returned HTTP ${res.status.value} for $endpoint")
+        return res.bodyAsText()
+    }
+}

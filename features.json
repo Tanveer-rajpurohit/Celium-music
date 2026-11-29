@@ -482,7 +482,8 @@
         "Verify Home renders from cache in under 1 s",
         "Turn network on and verify shelves update without a full-screen spinner"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Built: DefaultFeed from guest explore/charts/new releases (+ optional albums/moods pages), shown on Home with hero, quick picks, top chart, charts, artists, videos. From the cloud IP the moods/new-albums pages 404, so those shelves need a phone check. Radio mixes not built yet."
     },
     {
       "id": "F029",
@@ -514,7 +515,11 @@
         "Verify no artist appears more than twice in a row in any shelf",
         "Verify there are no duplicate tracks across shelves"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Pages load in parallel and shelves appear as each finishes (DefaultFeedTest.shelvesAppearProgressively). Skeleton shows while empty. Needs a 3G-throttled phone check."
     },
     {
       "id": "F031",
@@ -529,7 +534,11 @@
         "Open Settings > Region and choose a different country",
         "Verify the Top songs shelf title and contents change to that region"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Tests on recorded pages: no podcasts/episodes/profiles, no duplicate tracks across shelves, max 2 same artist in a row and max 3 per shelf. Needs a phone check on a real regional feed."
     },
     {
       "id": "F032",

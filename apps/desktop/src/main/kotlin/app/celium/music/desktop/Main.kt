@@ -21,6 +21,7 @@ fun main() {
         isDebug = System.getProperty("celium.debug") != "false",
         debugNetworkLog = if (debugNetwork) { e -> println("[net] ${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
     )
+    container.region = java.util.Locale.getDefault().country.ifBlank { "US" }
     container.onAppStart { e -> System.err.println("Guest session setup failed: ${e.message}") }
 
     application {

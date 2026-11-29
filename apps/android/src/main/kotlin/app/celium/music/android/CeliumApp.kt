@@ -24,6 +24,7 @@ class CeliumApp : Application() {
             isDebug = debuggable,
             debugNetworkLog = if (debuggable) { e -> Log.d("CeliumNet", "${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
         )
+        container.region = java.util.Locale.getDefault().country.ifBlank { "US" }
         container.onAppStart { e -> Log.w("Celium", "Guest session setup failed: ${e.message}") }
     }
 }

@@ -3,6 +3,10 @@ package app.celium.music
 import app.celium.music.data.SqlGuestSessionStore
 import app.celium.music.db.CeliumDatabase
 import app.celium.music.player.AudioPlayer
+import app.celium.music.player.PlaybackController
+import app.celium.music.sources.ytmusic.DefaultFeed
+import app.celium.music.sources.ytmusic.GuestBrowse
+import io.ktor.client.HttpClient
 import app.celium.music.sources.ytmusic.StreamResolver
 import app.celium.music.sources.ytmusic.GuestSessionManager
 import app.celium.music.sources.ytmusic.NetworkLog
@@ -47,6 +51,19 @@ class AppContainer(
         sessions = guestSessions,
         now = { Clock.System.now().toEpochMilliseconds() },
     )
+
+    /** Guest browse/search (no account) for the feed, search and album/playlist pages. */
+    val guestBrowse = GuestBrowse(guestHttp, guestSessions, gl = { region })
+
+    /** Region for charts. Device locale for now; Settings > Region is F033. */
+    var region: String = "US"
+
+    val defaultFeed = DefaultFeed { ref -> guestBrowse.browse(ref) }
+
+    val playback = PlaybackController(streamResolver, audioPlayer, scope)
+
+    /** Plain client for album art (image CDNs need no YouTube headers and get no cookies). */
+    val imageHttp = HttpClient(httpEngine)
 
     /** Work started once at launch, in the background so the first frame isn't delayed. */
     fun onAppStart(onError: (Throwable) -> Unit) {

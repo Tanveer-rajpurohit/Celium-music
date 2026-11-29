@@ -20,6 +20,8 @@ object CeliumColors {
     val Accent = Color(0xFFFF4D6D)
     val Success = Color(0xFF34C759)
     val Warning = Color(0xFFFFCC00)
+    val Placeholder = Color(0xFF2A2A33)
+    val Scrim = Color(0xCC0B0B0F)
     val Error = Color(0xFFFF453A)
 }
 
@@ -35,6 +37,19 @@ object Space {
 object Radius {
     val s = 8.dp
     val m = 14.dp
+    val l = 22.dp
+}
+
+/** Component sizes. */
+object Size {
+    val touchTarget = 48.dp
+    val thumbSmall = 48.dp
+    val card = 156.dp
+    val cardWide = 280.dp
+    val artist = 120.dp
+    val hero = 220.dp
+    val nowPlayingBar = 64.dp
+    val moodTile = 52.dp
 }
 
 /** Type scale 34 / 22 / 17 / 15 / 12. Fonts arrive with F047. */

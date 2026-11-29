@@ -1,36 +1,94 @@
 package app.celium.music
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.crossfade
+import app.celium.music.sources.ytmusic.BrowseRef
+import app.celium.music.sources.ytmusic.MusicItem
+import app.celium.music.ui.browse.BrowseScreen
+import app.celium.music.ui.browse.BrowseViewModel
 import app.celium.music.ui.diagnostics.DiagnosticsScreen
 import app.celium.music.ui.diagnostics.DiagnosticsViewModel
 import app.celium.music.ui.home.HomeScreen
+import app.celium.music.ui.home.HomeViewModel
+import app.celium.music.ui.nowplaying.NowPlayingBar
+import app.celium.music.ui.search.SearchScreen
+import app.celium.music.ui.search.SearchViewModel
 import app.celium.music.ui.theme.CeliumColors
+import app.celium.music.ui.theme.Size
+import app.celium.music.ui.theme.Space
 
-private enum class Screen { Home, Diagnostics }
+private sealed interface Route {
+    data object Home : Route
+    data object Diagnostics : Route
+    data object Search : Route
+    data class Browse(val ref: BrowseRef, val title: String) : Route
+}
 
 /** Root of the app, shared by Android and desktop. Opens on Home. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) // BackHandler
 @Composable
 fun App(container: AppContainer) {
-    var screen by rememberSaveable { mutableStateOf(Screen.Home) }
-    val modifier = Modifier.fillMaxSize().background(CeliumColors.Background)
-    when (screen) {
-        Screen.Home -> HomeScreen(
-            modifier,
-            onOpenDiagnostics = if (container.isDebug) ({ screen = Screen.Diagnostics }) else null,
-        )
-        Screen.Diagnostics -> {
-            BackHandler { screen = Screen.Home }
-            DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { screen = Screen.Home })
+    setSingletonImageLoaderFactory { ctx ->
+        ImageLoader.Builder(ctx).components { add(KtorNetworkFetcherFactory(httpClient = { container.imageHttp })) }.crossfade(true).build()
+    }
+    val stack = remember { mutableStateListOf<Route>(Route.Home) }
+    val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val bottomPad = if (nowPlaying != null) Size.nowPlayingBar + Space.l else Space.l
+    val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
+
+    fun open(item: MusicItem) = when (item) {
+        is MusicItem.Song -> container.playback.play(item)
+        is MusicItem.Album -> stack.add(Route.Browse(item.ref, item.title))
+        is MusicItem.Playlist -> stack.add(Route.Browse(item.ref, item.title))
+        is MusicItem.Artist -> stack.add(Route.Browse(item.ref, item.title))
+        is MusicItem.Mood -> stack.add(Route.Browse(item.ref, item.title))
+    }
+
+    Box(Modifier.fillMaxSize().background(CeliumColors.Background)) {
+        BackHandler(enabled = stack.size > 1) { stack.removeLast() }
+        when (val route = stack.last()) {
+            Route.Home -> HomeScreen(
+                viewModel { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
+                onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
+                onOpenSearch = { stack.add(Route.Search) },
+            )
+            Route.Search -> SearchScreen(viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { stack.removeLast() }, contentPadding = content)
+            Route.Diagnostics -> DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { stack.removeLast() })
+            is Route.Browse -> BrowseScreen(
+                viewModel(key = route.ref.toString()) { BrowseViewModel(container.guestBrowse, route.ref, route.title) },
+                onItem = ::open,
+                onPlayAll = { songs -> songs.firstOrNull()?.let(container.playback::play) },
+                onBack = { stack.removeLast() },
+                contentPadding = content,
+            )
+        }
+        nowPlaying?.let { np ->
+            NowPlayingBar(
+                np, container.playback::togglePause, container.playback::stop,
+                Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues()).padding(Space.s),
+            )
         }
     }
 }
