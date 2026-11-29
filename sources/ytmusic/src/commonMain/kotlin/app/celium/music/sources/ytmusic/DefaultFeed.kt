@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class FeedKind { Hero, QuickPicks, LanguageMix, NewReleases, TopSongs, CuratedPlaylists, Moods, Charts, TopArtists, MusicVideos }
+enum class FeedKind { Hero, QuickPicks, ForYou, LanguageMix, NewReleases, TopSongs, CuratedPlaylists, Moods, Charts, TopArtists, MusicVideos }
 
 data class FeedShelf(
     val kind: FeedKind,
@@ -36,6 +36,7 @@ class DefaultFeed(
     private val browse: suspend (BrowseRef) -> BrowsePage,
     private val mixes: LanguageMixes? = null,
     private val languages: suspend () -> List<MusicLanguage> = { emptyList() },
+    private val favouriteArtists: suspend () -> List<String> = { emptyList() },
 ) {
     /** Latest songs shown, used as an autoplay fallback when a radio has no official music. */
     var lastSongs: List<MusicItem.Song> = emptyList()
@@ -50,13 +51,23 @@ class DefaultFeed(
         langs.forEach { states["lang:${it.code}"] = FeedSourceState("lang:${it.code}", loading = true) }
 
         suspend fun emitNow() {
-            val shelves = compose(pages, langs.mapNotNull { mixShelves[it.code] })
+            val shelves = compose(pages, listOfNotNull(mixShelves["for_you"]) + langs.mapNotNull { mixShelves[it.code] })
             lastSongs = shelves.flatMap { it.items }.filterIsInstance<MusicItem.Song>()
             send(FeedSnapshot(shelves, states.values.toList()))
         }
         emitNow()
 
+        val favs = runCatchingNonCancel { favouriteArtists() }.getOrDefault(emptyList())
+        if (favs.isNotEmpty()) states["for_you"] = FeedSourceState("for_you", loading = true)
         coroutineScope {
+            if (mixes != null && favs.isNotEmpty()) launch {
+                val songs = runCatchingNonCancel { mixes.favourites(favs) }.getOrDefault(emptyList())
+                lock.withLock {
+                    if (songs.isNotEmpty()) mixShelves["for_you"] = FeedShelf(FeedKind.ForYou, "Made for you", songs, id = "for_you")
+                    states["for_you"] = FeedSourceState("for_you", loading = false)
+                    emitNow()
+                }
+            }
             if (mixes != null) langs.forEach { lang ->
                 launch {
                     val songs = runCatchingNonCancel { mixes.mix(lang) }.getOrDefault(emptyList())

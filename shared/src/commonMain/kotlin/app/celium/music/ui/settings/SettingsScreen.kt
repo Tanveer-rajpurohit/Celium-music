@@ -48,7 +48,7 @@ private val REGIONS = listOf("" to "Device", "IN" to "India", "US" to "United St
 /** Settings (F114): languages, region, playback, storage, about. Every option changes behaviour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(c: AppContainer, contentPadding: PaddingValues, onBack: () -> Unit, onFeedChanged: () -> Unit, onToast: (String) -> Unit) {
+fun SettingsScreen(c: AppContainer, contentPadding: PaddingValues, onBack: () -> Unit, onFeedChanged: () -> Unit, onToast: (String) -> Unit, onEditArtists: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val langs = remember { mutableStateListOf<String>() }
     var region by remember { mutableStateOf("") }
@@ -73,6 +73,13 @@ fun SettingsScreen(c: AppContainer, contentPadding: PaddingValues, onBack: () ->
                 Languages.ALL.forEach { l -> Chip(l.label, l.code in langs) { if (l.code in langs) { if (langs.size > 1) langs.remove(l.code) } else langs.add(l.code) } }
             }
             ActionButton("Save languages") { scope.launch { c.settings.setLanguages(langs.toList()); onFeedChanged(); onToast("Languages saved. Home is refreshing.") } }
+        } }
+
+        item { Section("Favourite artists", "Your \"Made for you\" mix is built from them.") {
+            var favs by remember { mutableStateOf<List<String>>(emptyList()) }
+            LaunchedEffect(Unit) { favs = c.settings.favouriteArtists() }
+            BasicText(if (favs.isEmpty()) "None picked yet." else favs.joinToString(", "), style = CeliumType.Body)
+            ActionButton("Change favourite artists", onClick = onEditArtists)
         } }
 
         item { Section("Region", "Used for charts and new releases.") {

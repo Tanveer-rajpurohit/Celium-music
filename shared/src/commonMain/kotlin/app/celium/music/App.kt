@@ -45,6 +45,7 @@ import app.celium.music.ui.library.LibraryScreen
 import app.celium.music.ui.library.PlaylistScreen
 import app.celium.music.ui.nowplaying.NowPlayingBar
 import app.celium.music.ui.onboarding.LanguageScreen
+import app.celium.music.ui.onboarding.ArtistScreen
 import app.celium.music.ui.player.PlayerScreen
 import app.celium.music.ui.queue.QueueScreen
 import app.celium.music.ui.search.SearchScreen
@@ -75,6 +76,7 @@ private sealed interface Route {
     data object Diagnostics : Route
     data object Queue : Route
     data object Languages : Route
+    data object Artists : Route
     data object Player : Route
     data object Settings : Route
     data class Browse(val ref: BrowseRef, val title: String) : Route
@@ -130,6 +132,8 @@ private fun AppContent(container: AppContainer) {
 
     var startLangs by remember { mutableStateOf<List<MusicLanguage>?>(null) }
     var homeKey by remember { mutableStateOf(0) }
+    var pickLangs by remember { mutableStateOf<List<MusicLanguage>>(emptyList()) }
+    var pickArtists by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(Unit) {
         if (!container.settings.onboardingDone()) {
             startLangs = container.settings.languages(container.region)
@@ -140,7 +144,7 @@ private fun AppContent(container: AppContainer) {
     val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val route = stack.last()
-    val fullScreen = route == Route.Player || route == Route.Languages
+    val fullScreen = route == Route.Player || route == Route.Languages || route == Route.Artists
     val bottomPad = Size.tabBar + Space.m + (if (nowPlaying != null) Size.nowPlayingBar + Space.s else 0.dp)
     val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
 
@@ -171,11 +175,26 @@ private fun AppContent(container: AppContainer) {
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
                     codes?.let { container.settings.setLanguages(it) }
-                    container.settings.setOnboardingDone()
-                    homeKey++ // rebuild the feed with the new languages
+                    pickLangs = container.settings.languages(container.region)
+                    pickArtists = container.settings.favouriteArtists()
                     stack.removeLast()
+                    stack.add(Route.Artists) // step 2: favourite artists
                 }
             }
+            Route.Artists -> ArtistScreen(
+                languages = pickLangs,
+                initial = pickArtists,
+                searchArtists = { q -> container.guestBrowse.search(q).shelves.flatMap { it.items }.filterIsInstance<MusicItem.Artist>() },
+                onDone = { names ->
+                    uiScope.launch {
+                        container.settings.setFavouriteArtists(names)
+                        container.settings.setOnboardingDone()
+                        homeKey++ // rebuild the feed with the new picks
+                        stack.removeLast()
+                    }
+                },
+                onSkip = { uiScope.launch { container.settings.setOnboardingDone(); homeKey++; stack.removeLast() } },
+            )
             Route.Home -> HomeScreen(
                 viewModel(key = "home$homeKey") { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
@@ -189,7 +208,8 @@ private fun AppContent(container: AppContainer) {
                 viewModel { SearchViewModel(container.guestBrowse) }, onItem = ::open, onBack = { tab = Tab.Home },
                 contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
             )
-            Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { homeKey++ }, onToast = { showToast(it) })
+            Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { homeKey++ }, onToast = { showToast(it) },
+                onEditArtists = { uiScope.launch { pickLangs = container.settings.languages(container.region); pickArtists = container.settings.favouriteArtists(); stack.add(Route.Artists) } })
             Route.Library -> LibraryScreen(
                 library, content, onPlay = play,
                 onOpenSettings = { stack.add(Route.Settings) },

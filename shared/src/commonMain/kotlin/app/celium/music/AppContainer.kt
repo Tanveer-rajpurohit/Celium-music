@@ -83,6 +83,7 @@ class AppContainer(
             daySeed = { (Clock.System.now().toEpochMilliseconds() / 86_400_000L).toInt() },
         ),
         languages = { settings.languages(region) },
+        favouriteArtists = { settings.favouriteArtists() },
     )
 
     val playback = PlaybackController(

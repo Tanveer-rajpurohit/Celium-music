@@ -598,7 +598,7 @@
         "Fresh install again: tap Skip and verify the default feed still appears"
       ],
       "status": "partial",
-      "note": "First-launch picker is for languages (seeds the mixes); Skip keeps region defaults. Genre/artist picks not built.",
+      "note": "Onboarding: languages, then favourite artists (suggestions per language + guest artist search). Picks build 'Made for you' at the top of Home; editable in Settings.",
       "verified_on": [
         "linux-desktop"
       ]

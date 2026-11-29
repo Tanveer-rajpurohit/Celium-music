@@ -30,6 +30,10 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
 
     suspend fun setLanguages(codes: List<String>) = put(LANGUAGES, codes.joinToString(","))
 
+    /** Favourite artists picked in onboarding / Settings (names), used for "Made for you". */
+    suspend fun favouriteArtists(): List<String> = get(FAV_ARTISTS)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    suspend fun setFavouriteArtists(names: List<String>) = put(FAV_ARTISTS, names.joinToString("\n"))
+
     suspend fun regionOverride(): String? = get(REGION)
     suspend fun setRegion(code: String?) = put(REGION, code.orEmpty())
 
@@ -54,6 +58,7 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
         const val ONBOARDING_DONE = "onboarding_done"
         const val LANGUAGES = "languages"
         const val REGION = "region"
+        const val FAV_ARTISTS = "favourite_artists"
         const val QUALITY_WIFI = "quality_wifi"
         const val QUALITY_MOBILE = "quality_mobile"
         const val NORMALIZE = "normalize"

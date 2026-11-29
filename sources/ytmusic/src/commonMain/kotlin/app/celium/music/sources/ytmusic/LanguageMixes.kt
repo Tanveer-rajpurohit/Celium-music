@@ -1,13 +1,16 @@
 package app.celium.music.sources.ytmusic
 
 /** A music language the user can pick (F123). [seedArtists] are well-known artists used to build mixes. */
-data class MusicLanguage(val code: String, val label: String, val seedArtists: List<String>)
+data class MusicLanguage(val code: String, val label: String, val seedArtists: List<String>, val moreArtists: List<String> = emptyList()) {
+    /** Artists suggested in onboarding (F123/F033). */
+    val suggested get() = (seedArtists + moreArtists).distinct()
+}
 
 object Languages {
     val ALL = listOf(
-        MusicLanguage("hi", "Hindi", listOf("Arijit Singh", "Shreya Ghoshal", "Pritam", "Vishal Mishra", "Jubin Nautiyal", "Atif Aslam", "Sachin-Jigar", "Neha Kakkar")),
-        MusicLanguage("pa", "Punjabi", listOf("Diljit Dosanjh", "Karan Aujla", "AP Dhillon", "Sidhu Moose Wala", "Shubh", "Guru Randhawa", "Ammy Virk")),
-        MusicLanguage("en", "English", listOf("Taylor Swift", "The Weeknd", "Ed Sheeran", "Dua Lipa", "Billie Eilish", "Bruno Mars", "Coldplay", "Sabrina Carpenter")),
+        MusicLanguage("hi", "Hindi", listOf("Arijit Singh", "Shreya Ghoshal", "Pritam", "Vishal Mishra", "Jubin Nautiyal", "Atif Aslam", "Sachin-Jigar", "Neha Kakkar"), listOf("Badshah", "KING", "Anuv Jain", "Prateek Kuhad", "Seedhe Maut", "Divine", "Raftaar", "Talwiinder")),
+        MusicLanguage("pa", "Punjabi", listOf("Diljit Dosanjh", "Karan Aujla", "AP Dhillon", "Sidhu Moose Wala", "Shubh", "Guru Randhawa", "Ammy Virk"), listOf("Arjan Dhillon", "Jassa Dhillon", "Gurinder Gill", "Shinda Kahlon", "Imran Khan", "Babbu Maan")),
+        MusicLanguage("en", "English", listOf("Taylor Swift", "The Weeknd", "Ed Sheeran", "Dua Lipa", "Billie Eilish", "Bruno Mars", "Coldplay", "Sabrina Carpenter"), listOf("Drake", "Travis Scott", "Kendrick Lamar", "SZA", "Post Malone", "Arctic Monkeys", "Lana Del Rey", "Justin Bieber")),
         MusicLanguage("ta", "Tamil", listOf("Anirudh Ravichander", "A.R. Rahman", "Sid Sriram", "Yuvan Shankar Raja", "Harris Jayaraj")),
         MusicLanguage("te", "Telugu", listOf("Devi Sri Prasad", "Thaman S", "Sid Sriram", "Anurag Kulkarni", "Mangli")),
         MusicLanguage("bn", "Bengali", listOf("Anupam Roy", "Arijit Singh", "Shreya Ghoshal", "Nachiketa Chakraborty")),
@@ -45,8 +48,14 @@ class LanguageMixes(
     /** Which seed artists to use today; rotates so mixes change day to day. */
     private val daySeed: () -> Int,
 ) {
-    suspend fun mix(language: MusicLanguage, artistsPerMix: Int = 4, size: Int = 24): List<MusicItem.Song> {
-        val seeds = rotate(language.seedArtists, daySeed()).take(artistsPerMix)
+    suspend fun mix(language: MusicLanguage, artistsPerMix: Int = 4, size: Int = 24): List<MusicItem.Song> =
+        mixFor(rotate(language.seedArtists, daySeed()).take(artistsPerMix), size)
+
+    /** "Made for you" from the user's favourite artists (onboarding picks), rotated daily. */
+    suspend fun favourites(names: List<String>, size: Int = 24): List<MusicItem.Song> =
+        if (names.isEmpty()) emptyList() else mixFor(rotate(names, daySeed()).take(5), size)
+
+    private suspend fun mixFor(seeds: List<String>, size: Int): List<MusicItem.Song> {
         val songs = seeds.flatMap { name ->
             val id = artistId(name) ?: return@flatMap emptyList()
             val page = runCatchingNonCancel { browse(BrowseRef(id)) }.getOrNull() ?: return@flatMap emptyList()
