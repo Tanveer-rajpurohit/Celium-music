@@ -3,8 +3,28 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Features passing: **1 / 120** (P0 1/65 · P1 0/31 · P2 0/10 · P3 0/14)
-- App code: Gradle skeleton builds. The app shows only a placeholder screen.
+- Passing: **4 / 120**: F001 skeleton, F002 desktop opens on Home, F004 prerequisite messages, F008 guest-lane credential guard.
+- Partial (verified on some platforms only): F005 CI (push runs green), F007 guest session (desktop verified, Android needs a device).
+- Waiting: F003 (needs an Android phone), F006 (LICENSE/CREDITS done, needs the Settings > About screen).
+
+---
+
+## 2026-11-29: Session 2 (continued: F002–F008)
+**Done**
+- F002: Home screen placeholder. `scripts/desktop-smoke.sh` runs `./init.sh` on Xvfb + openbox, screenshots it, closes it via the window manager and checks for exit code 0.
+- F004: `init.sh` reports a bad `JAVA_HOME`, a missing SDK, missing adb or no device.
+- F005: `.github/workflows/ci.yml` runs `./gradlew build` on PRs and `ccr-*`/main pushes. First real run green (about 5 min).
+- F006 (part): GPL-3.0 `LICENSE` (copied from Celium) and `CREDITS.md`.
+- F007/F008: guest lane in `sources/ytmusic`: `ClientConfig`, `GuestHttpClient` (no cookie store + `NoCredentialsGuard`), `VisitorData`, `GuestSessionManager`, `Redact`, `NetworkLog`. SQLDelight `guest_session` table in `:shared`. `AppContainer` creates a guest session at launch.
+- `scripts/mark.py` updates features.json. New status `partial` = verified on some platforms only.
+
+**Important finding: playback can't be tested from this cloud machine**
+- From here, YouTube returns `UNPLAYABLE "This video is not available"` for **every** client (VISIONOS, ANDROID_VR 1.65.10, TVHTML5, IOS, WEB_REMIX), even for top songs. Data-center IPs are blocked for `player`.
+- Guest **search and browse work** from here (charts, home, search return full data), so feed and search features can be built and checked live.
+- Audio streams come from `*.googlevideo.com`, which this environment cannot allow (wildcards are refused).
+- So F009+ (stream resolution, playback) can be built and unit-tested with recorded responses here, but **must be confirmed on a real phone/PC on a home network**.
+
+**Next:** F009 stream resolver (with recorded player responses as test fixtures), then the feed (F028+) and search (F035+), which can be verified live here.
 
 ---
 
