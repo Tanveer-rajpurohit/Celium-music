@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.celium.music.ui.theme.CeliumColors
 
 /** Thin line icons drawn in code (one consistent family, no icon font). */
-enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close }
+enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close, Up }
 
 @Composable
 fun LineIcon(icon: Icon, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = CeliumColors.TextPrimary) {
@@ -56,6 +56,7 @@ private fun DrawScope.drawIcon(icon: Icon, color: Color) {
         Icon.Shuffle -> { line(p(.18f, .3f), p(.82f, .7f)); line(p(.18f, .7f), p(.82f, .3f)); line(p(.82f, .3f), p(.66f, .3f)); line(p(.82f, .7f), p(.66f, .7f)) }
         Icon.Repeat -> { drawRoundRect(color, p(.2f, .3f), Size(w * .6f, w * .4f), androidx.compose.ui.geometry.CornerRadius(w * .2f), style = s); line(p(.56f, .2f), p(.66f, .3f)) }
         Icon.Queue -> { line(p(.2f, .3f), p(.8f, .3f)); line(p(.2f, .5f), p(.8f, .5f)); line(p(.2f, .7f), p(.56f, .7f)) }
+        Icon.Up -> { line(p(.24f, .62f), p(.5f, .36f)); line(p(.5f, .36f), p(.76f, .62f)) }
         Icon.Close -> { line(p(.26f, .26f), p(.74f, .74f)); line(p(.74f, .26f), p(.26f, .74f)) }
     }
 }

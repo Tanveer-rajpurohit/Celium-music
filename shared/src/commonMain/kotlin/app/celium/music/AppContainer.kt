@@ -38,6 +38,8 @@ class AppContainer(
     val isDebug: Boolean,
     /** True on mobile data (or any metered network); picks the mobile quality setting. */
     private val isMetered: () -> Boolean = { false },
+    /** False when the device has no network (F039). */
+    val isOnline: () -> Boolean = { true },
     val appVersion: String = "dev",
     /** Device region, used unless the user picks one in Settings. */
     private val deviceRegion: String = "US",

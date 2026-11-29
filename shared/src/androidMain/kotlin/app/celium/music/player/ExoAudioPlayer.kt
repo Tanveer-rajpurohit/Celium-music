@@ -86,7 +86,8 @@ class ExoAudioPlayer(
                 )
                 .build()
             _state.value = PlayerState(PlaybackStatus.Buffering, title = meta.title)
-            exo.volume = meta.gain
+            gain = meta.gain
+            exo.volume = gain * userVolume
             exo.setMediaSource(ProgressiveMediaSource.Factory(http).createMediaSource(item))
             exo.prepare()
             exo.playWhenReady = true
@@ -122,6 +123,10 @@ class ExoAudioPlayer(
         ticker?.cancel()
         ticker = main.launch { while (isActive) { sync(); delay(500) } }
     }
+
+    private var gain = 1f
+    private var userVolume = 1f
+    override fun setVolume(volume: Float) { userVolume = volume; main.launch { exo.volume = gain * userVolume } }
 
     override fun pause() { main.launch { exo.pause() } }
     override fun resume() { main.launch { exo.play() } }

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -63,12 +65,15 @@ fun QueueScreen(playback: PlaybackController, onBack: () -> Unit, contentPadding
         }
         item { BasicText("Up next", Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Headline) }
         if (queue.upNext.isEmpty()) item { BasicText("Similar songs will play when this one ends.", Modifier.padding(horizontal = Space.m), style = CeliumType.Caption) }
-        items(queue.upNext, key = { it.id }) { e ->
-            Row(Modifier.padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
+        itemsIndexed(queue.upNext, key = { _, e -> e.id }) { i, e ->
+            val absolute = queue.index + 1 + i
+            Row(Modifier.padding(horizontal = Space.m).animateItem(), verticalAlignment = Alignment.CenterVertically) {
                 val remove = { playback.remove(e.id)?.let { undo -> onRemoved("Removed from queue", undo) }; Unit }
                 Row(Modifier.weight(1f)) { SongRow(e.song, onItem = { playback.jumpTo(e.id) }, onSwipeLeft = remove) }
                 if (e.origin == QueueOrigin.Autoplay) BasicText("Autoplay", Modifier.padding(horizontal = Space.s), style = CeliumType.Caption)
-                ActionButton("Remove", onClick = remove)
+                if (i > 0) app.celium.music.ui.components.GlassCircleButton(app.celium.music.ui.components.Icon.Up, "Move ${e.song.title} up", { playback.move(e.id, absolute - 1) }, size = 40.dp)
+                if (i < queue.upNext.lastIndex) app.celium.music.ui.components.GlassCircleButton(app.celium.music.ui.components.Icon.Down, "Move ${e.song.title} down", { playback.move(e.id, absolute + 1) }, size = 40.dp)
+                app.celium.music.ui.components.GlassCircleButton(app.celium.music.ui.components.Icon.Close, "Remove ${e.song.title}", remove, size = 40.dp)
             }
         }
     }

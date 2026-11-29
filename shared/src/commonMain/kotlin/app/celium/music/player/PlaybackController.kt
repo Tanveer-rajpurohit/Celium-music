@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
+/** [endsAtMs] null with [endOfSong] = stop when the current song ends. */
+data class SleepTimer(val endsAtMs: Long?, val endOfSong: Boolean)
+
 /** What the now-playing bar and player screen show. */
 data class NowPlaying(
     val song: MusicItem.Song,
@@ -182,6 +185,31 @@ class PlaybackController(
         onClear?.invoke()
     }
 
+    // --- Sleep timer (F111) ---
+    private val _sleep = MutableStateFlow<SleepTimer?>(null)
+    /** Active sleep timer, if any. */
+    val sleep: StateFlow<SleepTimer?> = _sleep
+    private var sleepJob: Job? = null
+
+    /** Stop after [minutes], or at the end of the current song when [endOfSong] is true. Fades out the last 10 s. */
+    fun startSleepTimer(minutes: Int?, endOfSong: Boolean = false) {
+        sleepJob?.cancel()
+        val endsAt = minutes?.let { clock() + it * 60_000L }
+        _sleep.value = SleepTimer(endsAt, endOfSong)
+        if (endsAt == null) return
+        sleepJob = scope.launch {
+            while (true) {
+                val left = endsAt - clock()
+                if (left <= 0) break
+                if (left <= FADE_MS) player.setVolume((left.toFloat() / FADE_MS).coerceIn(0f, 1f))
+                delay(if (left <= FADE_MS) 250 else minOf(left - FADE_MS, 30_000))
+            }
+            player.pause(); player.setVolume(1f); _sleep.value = null
+        }
+    }
+
+    fun cancelSleepTimer() { sleepJob?.cancel(); player.setVolume(1f); _sleep.value = null }
+
     /** Called when the queue is cleared, so the saved copy is removed too. */
     var onClear: (() -> Unit)? = null
 
@@ -204,6 +232,7 @@ class PlaybackController(
 
     override fun onEnded() {
         finishCurrentPlay(endedNaturally = true)
+        if (_sleep.value?.endOfSong == true) { _sleep.value = null; return } // sleep timer: stop here
         advance(userAction = false)
     }
     override fun onNext() = next()
@@ -312,6 +341,7 @@ class PlaybackController(
 
     companion object {
         const val RADIO_BATCH = 20
+        private const val FADE_MS = 10_000L
         /** YouTube reports loudness relative to its own reference; 0 dB = already at reference. */
         private const val TARGET_LOUDNESS_DB = 0.0
         private const val MIN_RADIO = 5

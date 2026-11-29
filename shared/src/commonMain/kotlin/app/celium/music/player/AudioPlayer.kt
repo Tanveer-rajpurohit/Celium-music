@@ -34,6 +34,8 @@ interface AudioPlayer {
     fun pause()
     fun resume()
     fun seekTo(positionMs: Long)
+    /** 0..1 on top of the loudness gain; used by the sleep timer fade. */
+    fun setVolume(volume: Float) = Unit
     fun stop()
     fun release()
 }

@@ -24,6 +24,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import app.celium.music.sources.ytmusic.MusicItem
 import app.celium.music.ui.color.rememberArtColors
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -161,6 +164,7 @@ fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClo
                     )
                 }
                 if (q.repeat == app.celium.music.player.RepeatMode.One) BasicText("Repeating this song", style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.8f)))
+                SleepRow(playback)
                 q.upNext.firstOrNull()?.let { next -> UpNextPill(next.song, q.upNext.size, onOpenQueue) }
                 lyrics?.invoke(now.song, position)
                 Spacer(Modifier.height(Space.xl))
@@ -190,3 +194,34 @@ private fun UpNextPill(song: MusicItem.Song, count: Int, onOpen: () -> Unit) {
 
 /** Brighter version of an art colour for icons on the glow. */
 private fun lighten(c: Color) = Color(red = c.red + (1 - c.red) * 0.55f, green = c.green + (1 - c.green) * 0.55f, blue = c.blue + (1 - c.blue) * 0.55f)
+
+/** Sleep timer chips (F111): off, 15/30/45/60 min, end of song. */
+@Composable
+private fun SleepRow(playback: PlaybackController) {
+    val sleep by playback.sleep.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    val label = when {
+        sleep == null -> "Sleep timer"
+        sleep!!.endOfSong -> "Sleep: end of song"
+        else -> "Sleep: ${((sleep!!.endsAtMs!! - kotlin.time.Clock.System.now().toEpochMilliseconds()) / 60_000 + 1)} min"
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        GlassChip(label, on = sleep != null) { open = !open }
+        if (open) Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            listOf(15, 30, 45, 60).forEach { m -> GlassChip("$m") { playback.startSleepTimer(m); open = false } }
+            GlassChip("Song end") { playback.startSleepTimer(null, endOfSong = true); open = false }
+            if (sleep != null) GlassChip("Off") { playback.cancelSleepTimer(); open = false }
+        }
+    }
+}
+
+@Composable
+private fun GlassChip(text: String, on: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    BasicText(
+        text,
+        Modifier.clip(shape).background(Color.White.copy(alpha = if (on) 0.34f else 0.14f)).border(1.dp, Color.White.copy(alpha = 0.25f), shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = Space.m, vertical = Space.s),
+        style = CeliumType.Caption.copy(color = Color.White),
+    )
+}

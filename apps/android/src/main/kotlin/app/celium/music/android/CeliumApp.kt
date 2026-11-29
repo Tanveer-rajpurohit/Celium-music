@@ -23,6 +23,10 @@ class CeliumApp : Application() {
             io = Dispatchers.IO,
             audioPlayer = ExoAudioPlayer(this) { startService(Intent(this, PlaybackService::class.java)) },
             isDebug = debuggable,
+            isOnline = {
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            },
             isMetered = { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered },
             appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "dev",
             deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },

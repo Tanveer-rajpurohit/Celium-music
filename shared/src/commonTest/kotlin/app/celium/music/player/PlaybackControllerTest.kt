@@ -133,6 +133,15 @@ class PlaybackControllerTest {
         assertEquals(Triple("b", 10_000L, false), events[1])
     }
 
+    @Test fun sleepAtEndOfSongStopsThere() = runTest {
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.playAll(listOf(song("a"), song("b"))); advanceUntilIdle()
+        c.startSleepTimer(null, endOfSong = true)
+        p.end(); advanceUntilIdle()
+        assertEquals(listOf("a"), p.played, "next song must not start")
+        assertEquals(null, c.sleep.value)
+    }
+
     @Test fun previousRestartsAfterThreeSeconds() = runTest {
         val p = FakeAudioPlayer(); val c = controller(p)
         c.playAll(listOf(song("a"), song("b")), start = 1); advanceUntilIdle()

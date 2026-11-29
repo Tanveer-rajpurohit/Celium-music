@@ -25,6 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,8 +75,11 @@ fun HomeScreen(
     onLongPress: ((MusicItem) -> Unit)? = null,
     onSwipePlayNext: ((MusicItem) -> Unit)? = null,
     onPlayAll: (List<MusicItem.Song>) -> Unit = {},
+    isOnline: () -> Boolean = { true },
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    var online by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { while (true) { online = isOnline(); kotlinx.coroutines.delay(3_000) } }
     LazyColumn(modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.l)) {
         item("header") {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
@@ -83,6 +90,9 @@ fun HomeScreen(
                 Spacer(Modifier.width(Space.s))
                 GlassCircleButton(Icon.Settings, "Settings", onOpenSettings)
             }
+        }
+        if (!online) item("offline") {
+            Row(Modifier.padding(horizontal = Space.m)) { LimeTag("Offline · showing saved feed. Downloaded and cached songs still play.") }
         }
         if (state.shelves.isEmpty() && state.loading) item("skeleton") { Skeleton() }
         if (state.failed.isNotEmpty()) item("error") {
