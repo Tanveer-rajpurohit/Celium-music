@@ -63,7 +63,7 @@ class DefaultFeedTest {
 
     @Test
     fun requiredSourceFailureIsReportedPerSource() = runTest {
-        val last = DefaultFeed { ref -> if (ref.browseId == "FEmusic_charts") throw BrowseException(500, "boom") else fakeBrowse(ref) }.load().toList().last()
+        val last = DefaultFeed(browse = { ref -> if (ref.browseId == "FEmusic_charts") throw BrowseException(500, "boom") else fakeBrowse(ref) }).load().toList().last()
         val charts = last.sources.first { it.id == DefaultFeed.CHARTS }
         assertNotNull(charts.error)
         assertTrue(last.shelves.any { it.kind == FeedKind.QuickPicks }, "other shelves still shown")

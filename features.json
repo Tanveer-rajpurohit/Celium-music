@@ -1909,7 +1909,11 @@
         "Verify no Shorts, memes, reaction videos, 'slowed + reverb' re-uploads, jukeboxes or mashups appear",
         "Verify autoplay radio follows the same rule"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Official-only filter (ATV/OMV or real artist page) + noise/compilation filter on every feed shelf and autoplay; tests on recorded data. Needs an India phone check."
     },
     {
       "id": "F122",
@@ -1925,7 +1929,8 @@
         "Verify a shelf of YouTube Music's own curated playlists (owner 'YouTube Music', ids starting RDCLAK5uy)",
         "Open one and verify its songs play"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "Shelf shows any RDCLAK5uy playlists found in guest pages (needs 3+). None come back from the cloud IP; check on a phone."
     },
     {
       "id": "F123",
@@ -1942,7 +1947,11 @@
         "Change languages in Settings and verify Home updates on next refresh",
         "Skip onboarding and verify the feed still works with region defaults"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Language picker on first launch (region defaults: IN = Hindi, Punjabi, English). '{Language} hits' mixes from seed artists' pages, credited songs only. Live-checked English/Hindi/Punjabi on desktop. Settings screen to change later not built yet."
     },
     {
       "id": "F124",

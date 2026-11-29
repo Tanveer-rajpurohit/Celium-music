@@ -33,6 +33,11 @@ import app.celium.music.ui.home.HomeScreen
 import app.celium.music.ui.home.HomeViewModel
 import app.celium.music.ui.nowplaying.NowPlayingBar
 import app.celium.music.ui.queue.QueueScreen
+import app.celium.music.ui.onboarding.LanguageScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.celium.music.sources.ytmusic.MusicLanguage
 import app.celium.music.ui.components.SongActionsSheet
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,6 +52,7 @@ private sealed interface Route {
     data object Diagnostics : Route
     data object Search : Route
     data object Queue : Route
+    data object Languages : Route
     data class Browse(val ref: BrowseRef, val title: String) : Route
 }
 
@@ -59,6 +65,15 @@ fun App(container: AppContainer) {
     }
     val stack = remember { mutableStateListOf<Route>(Route.Home) }
     var actionsFor by remember { mutableStateOf<MusicItem.Song?>(null) }
+    val uiScope = rememberCoroutineScope()
+    var startLangs by remember { mutableStateOf<List<MusicLanguage>?>(null) }
+    var homeKey by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        if (!container.settings.onboardingDone()) {
+            startLangs = container.settings.languages(container.region)
+            stack.add(Route.Languages)
+        }
+    }
     val longPress: (MusicItem) -> Unit = { if (it is MusicItem.Song) actionsFor = it }
     val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
@@ -76,8 +91,16 @@ fun App(container: AppContainer) {
     Box(Modifier.fillMaxSize().background(CeliumColors.Background)) {
         BackHandler(enabled = stack.size > 1) { stack.removeLast() }
         when (val route = stack.last()) {
+            Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
+                uiScope.launch {
+                    codes?.let { container.settings.setLanguages(it) }
+                    container.settings.setOnboardingDone()
+                    homeKey++ // rebuild the feed with the new languages
+                    stack.removeLast()
+                }
+            }
             Route.Home -> HomeScreen(
-                viewModel { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
+                viewModel(key = "home$homeKey") { HomeViewModel(container.defaultFeed) }, onItem = ::open, contentPadding = content,
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
                 onOpenSearch = { stack.add(Route.Search) },
                 onLongPress = longPress,

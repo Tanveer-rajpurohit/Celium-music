@@ -9,6 +9,24 @@ Newest session first. Each entry: what changed, what's verified, what's next, bl
 
 ---
 
+## 2026-11-29: Session 2 (continued: better default feed, APK 0.4.0)
+**User feedback:** the India default feed was "brainrot", not music. Also wants swipe right = play next, swipe left = remove. Added as F121–F124.
+
+**Done**
+- `isOfficial` on songs: ATV/OMV, or an artist link to a real YouTube Music artist page (user uploads come from personal channels). `MusicQuality.isGoodMusic` also drops shorts/reactions/slowed/8D/nightcore and compilations (mashup, jukebox, full album, collection, skit, lo-fi, remix). Applied to every feed shelf and to autoplay.
+- `LanguageMixes`: "{Language} hits" built from seed artists' pages (credited songs only, no live versions, interleaved, max 4 per artist). Artist ids are looked up once and cached in `setting`. Seed list in `Languages.ALL` (9 languages).
+- Region defaults (IN: Hindi + Punjabi + English) and a first-launch language picker.
+- Quick picks now comes from the language mixes first; trending only tops it up.
+- Autoplay falls back to feed songs when a radio has no official music.
+- New `setting` table with migration `1.sqm` (v1 -> v2), tested by upgrading a v1 database.
+- Commits are now authored by Tanveer-rajpurohit with Claude as committer (repo git config), so they stay Verified. The 14 earlier commits stay as Claude (a force-push to re-credit them was blocked). The local re-credited copy is on the local-only branch `backup/recredit-local`.
+
+**Notes from the cloud box:** search filters (songs/albums/featured playlists) return nothing from this IP, and artist pages come back cut down (no Top songs). Curated playlists (F122) can only be checked on a phone.
+
+**Next:** F124 swipe actions, remembering the queue and position after restart (F026), full player screen (F023).
+
+---
+
 ## 2026-11-29: Session 2 (continued: queue + background playback, APK 0.3.0)
 **Done**
 - `PlayQueue` (immutable): start/playNext/add/remove/move/jump, repeat off/all/one, shuffle that keeps the current song and can be undone. 8 tests.

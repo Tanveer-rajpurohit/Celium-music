@@ -33,11 +33,12 @@ object RadioParser {
                 durationSec = r["lengthText"].runsText()?.let(BrowseParser::parseDuration),
                 thumbnailUrl = BrowseParser.bestThumb(r["thumbnail"]),
                 isVideo = type != null && type != "MUSIC_VIDEO_TYPE_ATV",
+                isOfficial = BrowseParser.officialFrom(type, byline),
             )
         }
     }
 
-    /** True for single songs we're happy to autoplay: not hour-long mixes or compilations. */
+    /** True for single official songs we're happy to autoplay: not uploads, mixes or compilations. */
     fun isAutoplayable(song: MusicItem.Song): Boolean =
-        (song.durationSec == null || song.durationSec <= MAX_SONG_SEC) && !COMPILATION.containsMatchIn(song.title)
+        (song.durationSec == null || song.durationSec <= MAX_SONG_SEC) && !COMPILATION.containsMatchIn(song.title) && MusicQuality.isGoodMusic(song)
 }

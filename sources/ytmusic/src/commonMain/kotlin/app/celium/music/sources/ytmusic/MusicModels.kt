@@ -23,6 +23,11 @@ sealed interface MusicItem {
         override val thumbnailUrl: String?,
         val isVideo: Boolean = false,
         val isExplicit: Boolean = false,
+        /**
+         * Official release: YouTube marks it as an album track (ATV) or official video (OMV), or its
+         * artist links to a YouTube Music artist page. False for random channel uploads (F121).
+         */
+        val isOfficial: Boolean = true,
     ) : MusicItem {
         override val key get() = "song:$videoId"
         val artistLine get() = artists.joinToString(", ") { it.name }

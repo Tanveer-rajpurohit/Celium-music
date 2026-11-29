@@ -9,13 +9,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class FeedKind { Hero, QuickPicks, NewReleases, TopSongs, Moods, Charts, TopArtists, MusicVideos }
+enum class FeedKind { Hero, QuickPicks, LanguageMix, NewReleases, TopSongs, CuratedPlaylists, Moods, Charts, TopArtists, MusicVideos }
 
 data class FeedShelf(
     val kind: FeedKind,
     val title: String,
     val items: List<MusicItem>,
     val more: BrowseRef? = null,
+    /** Stable id for lists (several LanguageMix shelves share a kind). */
+    val id: String = kind.name,
 )
 
 /** One source page of the feed and whether it loaded. Errors are per source (F040). */
@@ -30,17 +32,41 @@ data class FeedSnapshot(val shelves: List<FeedShelf>, val sources: List<FeedSour
  * Pages are fetched in parallel; a new [FeedSnapshot] is emitted whenever one finishes, so
  * shelves appear as they become ready (F030).
  */
-class DefaultFeed(private val browse: suspend (BrowseRef) -> BrowsePage) {
+class DefaultFeed(
+    private val browse: suspend (BrowseRef) -> BrowsePage,
+    private val mixes: LanguageMixes? = null,
+    private val languages: suspend () -> List<MusicLanguage> = { emptyList() },
+) {
+    /** Latest songs shown, used as an autoplay fallback when a radio has no official music. */
+    var lastSongs: List<MusicItem.Song> = emptyList()
+        private set
 
     fun load(): Flow<FeedSnapshot> = channelFlow {
         val pages = mutableMapOf<String, BrowsePage?>()
+        val mixShelves = mutableMapOf<String, FeedShelf>()
         val states = SOURCES.associate { it.first to FeedSourceState(it.first, loading = true) }.toMutableMap()
         val lock = Mutex()
+        val langs = runCatchingNonCancel { languages() }.getOrDefault(emptyList())
+        langs.forEach { states["lang:${it.code}"] = FeedSourceState("lang:${it.code}", loading = true) }
 
-        suspend fun emitNow() = send(FeedSnapshot(compose(pages), states.values.toList()))
+        suspend fun emitNow() {
+            val shelves = compose(pages, langs.mapNotNull { mixShelves[it.code] })
+            lastSongs = shelves.flatMap { it.items }.filterIsInstance<MusicItem.Song>()
+            send(FeedSnapshot(shelves, states.values.toList()))
+        }
         emitNow()
 
         coroutineScope {
+            if (mixes != null) langs.forEach { lang ->
+                launch {
+                    val songs = runCatchingNonCancel { mixes.mix(lang) }.getOrDefault(emptyList())
+                    lock.withLock {
+                        if (songs.isNotEmpty()) mixShelves[lang.code] = FeedShelf(FeedKind.LanguageMix, "${lang.label} hits", songs, id = "lang:${lang.code}")
+                        states["lang:${lang.code}"] = FeedSourceState("lang:${lang.code}", loading = false)
+                        emitNow()
+                    }
+                }
+            }
             SOURCES.forEach { (id, ref, optional) ->
                 launch {
                     val result = runCatchingNonCancel { browse(ref) }
@@ -104,28 +130,42 @@ class DefaultFeed(private val browse: suspend (BrowseRef) -> BrowsePage) {
             return s
         }
 
-        /** Pure: arranges whatever pages have loaded into Home shelves. */
-        fun compose(pages: Map<String, BrowsePage?>): List<FeedShelf> {
+        /** Pure: arranges whatever pages and language mixes have loaded into Home shelves. */
+        fun compose(pages: Map<String, BrowsePage?>, languageMixes: List<FeedShelf> = emptyList()): List<FeedShelf> {
+            // Official music only (F121): drop user uploads and re-upload noise from every shelf.
             val shelves = pages.values.filterNotNull().flatMap { it.shelves }.filterNot { NON_MUSIC_SHELF.containsMatchIn(it.title) }
+                .map { s -> s.copy(items = s.items.filter { it !is MusicItem.Song || MusicQuality.isGoodMusic(it) }) }
             val seen = mutableSetOf<String>()
             fun List<MusicItem>.fresh(limit: Int) = filter { seen.add(it.key) }.take(limit)
 
             val songShelves = shelves.filter { s -> s.items.count { it is MusicItem.Song } > s.items.size / 2 }
             val trending = shelves.firstOrNull { it.title.equals("Trending", true) } ?: songShelves.firstOrNull { it.layout != ShelfLayout.List }
             val albums = shelves.flatMap { s -> s.items.filterIsInstance<MusicItem.Album>() }
-            val topSongs = pages[TOP_SONGS]?.shelves?.flatMap { it.items }?.filterIsInstance<MusicItem.Song>().orEmpty()
+            val topSongs = pages[TOP_SONGS]?.shelves?.flatMap { it.items }?.filterIsInstance<MusicItem.Song>().orEmpty().filter(MusicQuality::isGoodMusic)
             val moods = shelves.flatMap { s -> s.items.filterIsInstance<MusicItem.Mood>() }.distinctBy { it.key }
             val charts = (pages[CHARTS]?.shelves.orEmpty()).flatMap { it.items }.filterIsInstance<MusicItem.Playlist>()
             val artists = shelves.flatMap { s -> s.items.filterIsInstance<MusicItem.Artist>() }
             val videos = shelves.filter { it.title.contains("video", true) }.flatMap { it.items }.filterIsInstance<MusicItem.Song>()
 
+            val curated = shelves.flatMap { it.items }.filterIsInstance<MusicItem.Playlist>()
+                .filter { it.ref.browseId.startsWith("VLRDCLAK5uy") || it.ref.browseId.startsWith("RDCLAK5uy") }
+
             val out = mutableListOf<FeedShelf>()
-            val hero = albums.firstOrNull() ?: trending?.items?.firstOrNull() ?: topSongs.firstOrNull()
+            val mixSongs = languageMixes.flatMap { it.items }.filterIsInstance<MusicItem.Song>()
+            val hero = albums.firstOrNull() ?: mixSongs.firstOrNull() ?: trending?.items?.firstOrNull() ?: topSongs.firstOrNull()
             hero?.let { if (seen.add(it.key)) out += FeedShelf(FeedKind.Hero, "Today's pick", listOf(it)) }
 
-            val quickPool = trending?.items.orEmpty().filterIsInstance<MusicItem.Song>().sortedBy { if (it.isVideo) 1 else 0 }
+            // Quick picks: from the user's language mixes first; trending only tops it up.
+            val quickPool = languageMixes.map { it.items.filterIsInstance<MusicItem.Song>().drop(12) }.flatten().shuffled(kotlin.random.Random(languageMixes.size)) +
+                trending?.items.orEmpty().filterIsInstance<MusicItem.Song>().sortedBy { if (it.isVideo) 1 else 0 }
             val quick = limitArtistRuns(capPerArtist(quickPool, 3)).fresh(16)
             if (quick.isNotEmpty()) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", quick, trending?.more)
+
+            languageMixes.forEach { mix ->
+                val items = mix.items.filterIsInstance<MusicItem.Song>().fresh(20)
+                if (items.size >= 4) out += mix.copy(items = items)
+            }
+            curated.fresh(16).takeIf { it.size >= 3 }?.let { out += FeedShelf(FeedKind.CuratedPlaylists, "From YouTube Music", it) }
 
             albums.fresh(20).takeIf { it.isNotEmpty() }?.let { out += FeedShelf(FeedKind.NewReleases, "New releases", it) }
 

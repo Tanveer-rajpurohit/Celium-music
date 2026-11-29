@@ -37,6 +37,8 @@ private data class Session(val queue: PlayQueue = PlayQueue(), val resolving: Bo
 class PlaybackController(
     private val resolve: suspend (String) -> ResolveResult,
     private val radio: suspend (String) -> List<MusicItem.Song>,
+    /** Songs to continue with when a radio has no official music (e.g. the feed's mixes). */
+    private val fallback: suspend () -> List<MusicItem.Song> = { emptyList() },
     private val player: AudioPlayer,
     private val scope: CoroutineScope,
     now: () -> Long,
@@ -156,9 +158,11 @@ class PlaybackController(
     private suspend fun appendRadio(seed: MusicItem.Song) {
         val known = queue.entries.map { it.song.videoId }.toSet()
         val songs = try { radio(seed.videoId) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
-        val fresh = DefaultFeed.limitArtistRuns(
-            songs.filter { it.videoId !in known && RadioParser.isAutoplayable(it) }.distinctBy { it.videoId },
-        ).take(RADIO_BATCH)
+        var good = songs.filter { it.videoId !in known && RadioParser.isAutoplayable(it) }.distinctBy { it.videoId }
+        if (good.size < MIN_RADIO) {
+            good = good + fallback().filter { it.videoId !in known && RadioParser.isAutoplayable(it) && good.none { g -> g.videoId == it.videoId } }.shuffled()
+        }
+        val fresh = DefaultFeed.limitArtistRuns(good).take(RADIO_BATCH)
         if (fresh.isNotEmpty()) session.update { it.copy(queue = it.queue.add(fresh, QueueOrigin.Autoplay)) }
     }
 
@@ -216,5 +220,6 @@ class PlaybackController(
 
     companion object {
         const val RADIO_BATCH = 20
+        private const val MIN_RADIO = 5
     }
 }

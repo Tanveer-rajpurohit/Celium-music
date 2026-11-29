@@ -1,0 +1,11 @@
+-- Small key/value settings (SPEC §7 `setting`): languages, onboarding done, artist id cache.
+CREATE TABLE setting (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+get:
+SELECT value FROM setting WHERE key = ?;
+
+put:
+INSERT OR REPLACE INTO setting (key, value) VALUES (?, ?);

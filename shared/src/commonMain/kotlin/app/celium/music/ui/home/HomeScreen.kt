@@ -73,7 +73,7 @@ fun HomeScreen(
         if (state.failed.isNotEmpty()) item("error") {
             ErrorRow(if (state.shelves.isEmpty()) "Couldn't load your feed. Check your connection." else "Some shelves couldn't load.") { vm.onEvent(HomeEvent.Retry) }
         }
-        items(state.shelves, key = { it.kind.name }) { shelf ->
+        items(state.shelves, key = { it.id }) { shelf ->
             when (shelf.kind) {
                 FeedKind.Hero -> Hero(shelf.items.first(), onItem)
                 FeedKind.QuickPicks -> QuickPicks(shelf, onItem, onLongPress)

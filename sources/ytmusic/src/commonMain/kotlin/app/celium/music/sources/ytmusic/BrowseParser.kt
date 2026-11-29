@@ -118,7 +118,7 @@ object BrowseParser {
         nav["watchEndpoint"].obj?.let { w ->
             val videoId = w["videoId"].str ?: return null
             val type = w["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"].str
-            return MusicItem.Song(videoId, title, artistsFrom(subtitleRuns), thumbnailUrl = thumb, isVideo = type != null && type != "MUSIC_VIDEO_TYPE_ATV", isExplicit = explicit)
+            return MusicItem.Song(videoId, title, artistsFrom(subtitleRuns), thumbnailUrl = thumb, isVideo = type != null && type != "MUSIC_VIDEO_TYPE_ATV", isExplicit = explicit, isOfficial = officialFrom(type, subtitleRuns))
         }
         val browse = nav["browseEndpoint"]
         val ref = browse.browseRef() ?: return null
@@ -154,6 +154,7 @@ object BrowseParser {
                 thumbnailUrl = thumb,
                 isVideo = type != null && type != "MUSIC_VIDEO_TYPE_ATV",
                 isExplicit = explicit,
+                isOfficial = officialFrom(type, second + columns.drop(2).flatMap { it["runs"].arr }),
             )
         }
         val browse = r["navigationEndpoint"]["browseEndpoint"]
@@ -181,7 +182,7 @@ object BrowseParser {
         val titleNav = card["title"]["runs"].arr.firstOrNull()["navigationEndpoint"]
         titleNav["watchEndpoint"]["videoId"].str?.let { id ->
             val type = titleNav["watchEndpoint"]["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"].str
-            return MusicItem.Song(id, title, artistsFrom(card["subtitle"]["runs"].arr), thumbnailUrl = thumb, isVideo = type != null && type != "MUSIC_VIDEO_TYPE_ATV")
+            return MusicItem.Song(id, title, artistsFrom(card["subtitle"]["runs"].arr), thumbnailUrl = thumb, isVideo = type != null && type != "MUSIC_VIDEO_TYPE_ATV", isOfficial = officialFrom(type, card["subtitle"]["runs"].arr))
         }
         val browse = titleNav["browseEndpoint"]
         val ref = browse.browseRef() ?: return null
@@ -192,6 +193,13 @@ object BrowseParser {
             "MUSIC_PAGE_TYPE_PLAYLIST" -> MusicItem.Playlist(ref, title, subtitle, thumb)
             else -> null
         }
+    }
+
+    /** ATV/OMV are official; UGC is a user upload; otherwise trust a link to a real artist page. */
+    internal fun officialFrom(videoType: String?, runs: List<JsonElement>): Boolean = when (videoType) {
+        "MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC" -> true
+        "MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" -> false
+        else -> runs.any { pageType(it["navigationEndpoint"]["browseEndpoint"]) == "MUSIC_PAGE_TYPE_ARTIST" }
     }
 
     /** Artists are runs that link to an artist page; falls back to the first plain run before a "•". */

@@ -95,6 +95,21 @@ class PlaybackControllerTest {
         assertEquals(listOf("r1"), c.queue.upNext.map { it.song.videoId })
     }
 
+    @Test fun autoplayFallsBackWhenRadioIsAllUploads() = runTest {
+        radioSongs = (1..10).map { MusicItem.Song("u$it", "Upload $it", listOf(ArtistRef("chan$it", null)), durationSec = 200, thumbnailUrl = null, isOfficial = false) }
+        val p = FakeAudioPlayer()
+        val c = PlaybackController(
+            resolve = { id -> ResolveResult.Success(stream(id), emptyList()) },
+            radio = { radioSongs },
+            fallback = { listOf(song("f1"), song("f2")) },
+            player = p,
+            scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            now = { 0L }, skipDelayMs = 10,
+        )
+        c.play(song("a")); advanceUntilIdle()
+        assertEquals(setOf("f1", "f2"), c.queue.upNext.map { it.song.videoId }.toSet())
+    }
+
     @Test fun previousRestartsAfterThreeSeconds() = runTest {
         val p = FakeAudioPlayer(); val c = controller(p)
         c.playAll(listOf(song("a"), song("b")), start = 1); advanceUntilIdle()

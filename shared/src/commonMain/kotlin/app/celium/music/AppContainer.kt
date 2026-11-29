@@ -1,6 +1,8 @@
 package app.celium.music
 
+import app.celium.music.data.SettingsStore
 import app.celium.music.data.SqlGuestSessionStore
+import app.celium.music.sources.ytmusic.LanguageMixes
 import app.celium.music.db.CeliumDatabase
 import app.celium.music.player.AudioPlayer
 import app.celium.music.player.PlaybackController
@@ -58,11 +60,23 @@ class AppContainer(
     /** Region for charts. Device locale for now; Settings > Region is F033. */
     var region: String = "US"
 
-    val defaultFeed = DefaultFeed { ref -> guestBrowse.browse(ref) }
+    val settings = SettingsStore(database, io)
+
+    val defaultFeed = DefaultFeed(
+        browse = { ref -> guestBrowse.browse(ref) },
+        mixes = LanguageMixes(
+            browse = { ref -> guestBrowse.browse(ref) },
+            search = { q -> guestBrowse.search(q) },
+            ids = settings.artistIds,
+            daySeed = { (Clock.System.now().toEpochMilliseconds() / 86_400_000L).toInt() },
+        ),
+        languages = { settings.languages(region) },
+    )
 
     val playback = PlaybackController(
         resolve = { id -> streamResolver.resolve(id) },
         radio = { id -> guestBrowse.radio(id) },
+        fallback = { defaultFeed.lastSongs },
         player = audioPlayer,
         scope = scope,
         now = { Clock.System.now().toEpochMilliseconds() },
