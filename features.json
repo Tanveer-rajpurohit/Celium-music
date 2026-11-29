@@ -115,7 +115,8 @@
         "Verify CREDITS.md lists Echo Music, Metrolist, Kyant Backdrop, NewPipeExtractor and font licenses",
         "Open Settings > About in the app and verify licenses are viewable"
       ],
-      "status": "failing"
+      "status": "failing",
+      "note": "LICENSE and CREDITS.md done. Waiting on the Settings > About screen (step 3)."
     },
     {
       "id": "F007",
