@@ -221,7 +221,12 @@ Planned implementations, in order: **YouTube Music** (main), **local files**, **
 ### 7.1 What the risk actually is
 - **No public reports of Google accounts banned** for using Metrolist, InnerTune or Echo Music. Metrolist says it has received none, but it can't promise this will stay true (YouTube Vanced was shut down in 2022).
 - **What actually happens in practice is IP- or visitor-level blocking**: "Sign in to confirm you're not a bot", 403 errors on streams, SABR-only responses. These hit the **device, IP and visitor ID**, not the account.
-- **Echo Music sends the login cookie on playback requests when you're signed in.** It does this to unlock Premium bitrates, and it also pings YouTube's `videostatsPlaybackUrl` so your YouTube history updates. So every song played through it is tied to the account. **We won't do that.**
+- **What Echo Music actually sends** (checked in `InnerTube.ytClient`, `YouTubeClient.kt`, `YTPlayerUtils.kt`):
+  - It attaches the cookie only to clients marked `loginSupported`. Its two best stream clients (VISIONOS and ANDROID_VR 1.65.10) aren't marked, so they get **no cookie**.
+  - But it gives them the **account's own `visitorData`** (saved at login), so those requests are still tied to the account.
+  - Its **WEB_REMIX metadata request for every song carries the cookie**, and so does the TVHTML5 fallback.
+  - It pings `videostatsPlaybackUrl`, so plays go into your YouTube history.
+  - Net result: **every song played is linked to the account. We won't do that.**
 
 ### 7.2 The design: two lanes
 | | **Account lane** (your real Google account) | **Playback lane** (anonymous guest) |
@@ -230,6 +235,14 @@ Planned implementations, in order: **YouTube Music** (main), **local files**, **
 | Identity | Login cookie + `dataSyncId`, sent only with the **WEB_REMIX** client, the same one the website uses | **No cookie, no dataSyncId.** A random guest `visitorData` with its own PoToken |
 | Volume | Low and human-paced: a feed refresh a few times a day, a library sync when opened, edits when you tap | Lazy: resolve a stream only when it's about to play (current + next song) |
 | On failure | Back off and retry later. Never hammer | Switch client, then **rotate to a new guest visitor ID**, then fall back to NewPipeExtractor |
+
+**The guest identity has to come from YouTube. We can't make it up.**
+- `visitorData` is an encoded token issued by YouTube's servers. A random string we generate ourselves gets rejected.
+- Getting a fresh one is a single cookie-less request (Echo's `YouTube.visitorData()` reads it from `sw.js_data`). We fetch one per guest session and store it.
+- Echo Music measured it: **VISIONOS and ANDROID_VR 1.65.10 return full, playable streams with no login, but only when they're given a visitorData.** Without one they answer `LOGIN_REQUIRED`.
+- IOS/IPADOS only serve about a 1 MiB preview (around 60 s), so they're last-resort clients.
+- The guest visitorData must also match its PoToken and be used consistently in the header and the request body.
+- These are Echo's November 2026 measurements. YouTube can change them at any time, so client choice stays in one config file.
 
 **Rules that make this work:**
 1. **The cookie never goes on a playback request.** Enforce it in code: the playback lane's HTTP client has no cookie store at all.
@@ -304,6 +317,18 @@ score = affinity(artist, track) + freshness + context_match
 - CI: build plus unit tests on every PR. Signed release workflow (reuse Celium's `celium-release.yml` approach with separate `android-v*` / `desktop-v*` tags).
 - A `CHANGELOG.md` and decision records in `docs/decisions/` (the "professional log").
 
+
+## 10. Extra features (after the core works)
+- **Unified library:** one view with source badges (YT/Spotify/local) and merged duplicates.
+- **Lyrics:** synced, word-by-word, translation, and a full-screen karaoke mode.
+- **Offline downloads** of playlists and albums, with smart storage limits.
+- **Phone ↔ desktop handoff and sync** over LAN (Echo Connect idea). Later, an optional sync through a private GitHub gist or our own small server.
+- **Scrobbling** to Last.fm / ListenBrainz, plus a yearly "Wrapped"-style recap from local history.
+- **Sleep timer, equaliser, crossfade, gapless, playback speed for podcasts.**
+- **Widgets** (Android home screen), a desktop **mini player** window, and media keys plus OS media controls (SMTC on Windows, MPRIS on Linux).
+- **Song recognition** (Shazam-like). Echo Music has a `shazamkit` module.
+- **Share via song.link** (Odesli) so friends can open songs in any app.
+- **Smart playback:** pause when the volume is muted, resume when Bluetooth headphones reconnect, different quality settings for Wi-Fi and mobile data.
 
 ## Sources
 - Echo (extension player): github.com/brahmkshatriya/echo, plus its `compose` branch and `echo-extension-template`
