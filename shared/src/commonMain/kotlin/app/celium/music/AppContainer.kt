@@ -135,10 +135,37 @@ class AppContainer(
         val now = Clock.System.now().toEpochMilliseconds()
         profileCache?.takeIf { now - it.first < 5 * 60_000 }?.let { return it.second }
         val p = app.celium.music.recommend.FeedRanker.Profile.build(
-            library.playsSince(now - 400L * 86_400_000L), library.liked.first(), settings.favouriteArtists(), now,
+            library.playsSince(now - 400L * 86_400_000L), library.liked.first(), settings.favouriteArtists(), now, settings.notInterested(),
         )
         profileCache = now to p
         return p
+    }
+
+    /**
+     * Imports a YouTube or YouTube Music playlist from its link (no account: guest browse) into a
+     * new local playlist. Returns the playlist name and song count.
+     */
+    suspend fun importPlaylist(link: String): Pair<String, Int> {
+        val id = playlistIdFrom(link) ?: throw IllegalArgumentException("That doesn't look like a playlist link. Copy the link from Share on a YouTube Music or YouTube playlist.")
+        val page = guestBrowse.browse(app.celium.music.sources.ytmusic.BrowseRef(if (id.startsWith("VL")) id else "VL$id"))
+        val songs = page.shelves.flatMap { it.items }.filterIsInstance<app.celium.music.sources.ytmusic.MusicItem.Song>().distinctBy { it.videoId }
+        if (songs.isEmpty()) throw IllegalStateException("No songs found. The playlist may be private or empty.")
+        val name = page.title?.takeIf { it.isNotBlank() } ?: "Imported playlist"
+        val pl = library.createPlaylist(name)
+        library.setTracks(pl, songs)
+        return name to songs.size
+    }
+
+    /**
+     * "Not interested" (F086): never recommend this song (or this artist) again. Drops it from
+     * upcoming suggestions and refreshes Home.
+     */
+    suspend fun notInterested(song: app.celium.music.sources.ytmusic.MusicItem.Song, wholeArtist: Boolean) {
+        val artist = song.artists.firstOrNull()?.name
+        settings.addNotInterested(if (wholeArtist && artist != null) "artist:${artist.lowercase()}" else "song:${song.videoId}")
+        profileCache = null
+        playback.dropSuggestions { s -> s.videoId == song.videoId || (wholeArtist && s.artists.any { it.name.equals(artist, true) }) }
+        homeFeed.refreshAfterListening()
     }
 
     /** Work started once at launch, in the background so the first frame isn't delayed. */
@@ -166,4 +193,11 @@ class AppContainer(
             }
         }
     }
+}
+
+/** Playlist id from a YouTube / YouTube Music link (`list=…`) or a bare id. */
+fun playlistIdFrom(link: String): String? {
+    val t = link.trim()
+    Regex("""[?&]list=([A-Za-z0-9_-]+)""").find(t)?.let { return it.groupValues[1] }
+    return t.takeIf { Regex("""^(VL)?(PL|OLAK5uy_|RDCLAK5uy|LM|UU)[A-Za-z0-9_-]+$""").matches(it) }
 }

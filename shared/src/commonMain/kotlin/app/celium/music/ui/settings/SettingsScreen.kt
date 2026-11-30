@@ -155,6 +155,7 @@ fun SettingsScreen(
         item { Section(Icon.Trash, "Storage") {
             ActionButton("Clear listening history", icon = Icon.Timer) { scope.launch { c.library.clearHistory(); onToast("History cleared") } }
             ActionButton("Clear search history", icon = Icon.Search) { scope.launch { c.settings.clearRecentSearches(); onToast("Search history cleared") } }
+            ActionButton("Reset \"Not interested\"", icon = Icon.Close) { scope.launch { c.settings.clearNotInterested(); onToast("Hidden songs and artists can be suggested again") } }
         } }
 
         item { Section(Icon.Album, "About") {

@@ -174,6 +174,15 @@ class PlaybackController(
         session.update { it.copy(queue = it.queue.remove(entryId)) }
         return { session.update { it.copy(queue = it.queue.restoreEntry(entry, at)) } }
     }
+    /** Removes upcoming suggestions (not songs you queued yourself) that match [predicate]. */
+    fun dropSuggestions(predicate: (MusicItem.Song) -> Boolean) {
+        val ids = queue.upNext.filter { it.origin != QueueOrigin.User && it.origin != QueueOrigin.Album && predicate(it.song) }.map { it.id }
+        if (ids.isEmpty()) return
+        session.update { s -> s.copy(queue = ids.fold(s.queue) { q, id -> q.remove(id) }) }
+        pool.removeAll(predicate)
+        topUp()
+    }
+
     fun move(entryId: Long, to: Int) = session.update { it.copy(queue = it.queue.move(entryId, to)) }
     fun setRepeat(mode: RepeatMode) = session.update { it.copy(queue = it.queue.withRepeat(mode)) }
     /**

@@ -98,7 +98,7 @@ fun PlayerScreen(
     Box(Modifier.fillMaxSize()) {
         now?.let {
             when (look.playerBackground) {
-                app.celium.music.ui.theme.PlayerBackground.Glow -> ArtBloom(it.song.thumbnailUrl, it.song.key, Modifier.fillMaxSize(), blur = 90.dp, colors = colors?.list)
+                app.celium.music.ui.theme.PlayerBackground.Glow -> ArtBloom(it.song.thumbnailUrl, it.song.key, Modifier.fillMaxSize(), blur = 90.dp, colors = colors?.list, animated = true)
                 app.celium.music.ui.theme.PlayerBackground.Blur -> Box(Modifier.fillMaxSize().background(Color.Black)) {
                     coil3.compose.AsyncImage(it.song.thumbnailUrl?.let { u -> app.celium.music.ui.components.Thumbnails.sized(u, 200) }, null,
                         Modifier.fillMaxSize().blur(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)

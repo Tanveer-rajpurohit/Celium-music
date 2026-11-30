@@ -35,11 +35,16 @@ object FeedRanker {
         val recent: Set<String>,
         val skips: Map<String, Int>,
         val day: Int,
+        /** "Not interested": `song:{videoId}` and `artist:{name lowercase}` keys. */
+        val blocked: Set<String> = emptySet(),
     ) {
+        fun isBlocked(s: MusicItem.Song) = "song:${s.videoId}" in blocked || s.artists.any { "artist:${it.name.lowercase()}" in blocked }
+
         companion object {
             private const val DAY_MS = 86_400_000L
 
-            fun build(plays: List<PlayRecord>, liked: List<MusicItem.Song>, favourites: List<String>, now: Long) = Profile(
+            fun build(plays: List<PlayRecord>, liked: List<MusicItem.Song>, favourites: List<String>, now: Long, blocked: Set<String> = emptySet()) = Profile(
+                blocked = blocked,
                 affinity = Recommender.affinity(plays, liked, now),
                 favourites = favourites.map { it.lowercase() }.toSet(),
                 recent = plays.filter { now - it.startedAt < DAY_MS }.map { it.song.videoId }.toSet(),
@@ -71,7 +76,7 @@ object FeedRanker {
 
     /** Best [size] songs, de-duplicated (a song from several sources keeps its best score) and varied. */
     fun rank(candidates: List<Candidate>, p: Profile, size: Int, artistPenalty: Double = 0.7): List<MusicItem.Song> {
-        val best = candidates.groupBy { it.song.videoId }.values.map { group -> group.maxBy { score(it, p) }.let { it.song to score(it, p) } }
+        val best = candidates.filterNot { p.isBlocked(it.song) }.groupBy { it.song.videoId }.values.map { group -> group.maxBy { score(it, p) }.let { it.song to score(it, p) } }
         val pool = best.toMutableList()
         val picked = mutableListOf<MusicItem.Song>()
         val perArtist = mutableMapOf<String, Int>()

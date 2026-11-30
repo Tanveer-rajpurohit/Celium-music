@@ -40,6 +40,11 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
     suspend fun removeRecentSearch(q: String) = put(RECENT, recentSearches().filterNot { it == q }.joinToString("\n"))
     suspend fun clearRecentSearches() = put(RECENT, "")
 
+    /** Songs and artists the user said "Not interested" to (F086); never recommended again. */
+    suspend fun notInterested(): Set<String> = get(NOT_INTERESTED)?.split('\n')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+    suspend fun addNotInterested(key: String) = put(NOT_INTERESTED, (notInterested() + key).joinToString("\n"))
+    suspend fun clearNotInterested() = put(NOT_INTERESTED, "")
+
     suspend fun regionOverride(): String? = get(REGION)
     suspend fun setRegion(code: String?) = put(REGION, code.orEmpty())
 
@@ -70,5 +75,6 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
         const val QUALITY_MOBILE = "quality_mobile"
         const val NORMALIZE = "normalize"
         const val AUTOPLAY = "autoplay"
+        const val NOT_INTERESTED = "not_interested"
     }
 }

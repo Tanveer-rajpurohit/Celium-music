@@ -59,6 +59,8 @@ kotlin {
         val desktopTest by getting {
             dependencies {
                 implementation(libs.sqldelight.sqlite.driver)
+                // Skia native library, so shader tests can compile the SkSL source.
+                implementation(compose.desktop.currentOs)
             }
         }
         commonTest.dependencies {

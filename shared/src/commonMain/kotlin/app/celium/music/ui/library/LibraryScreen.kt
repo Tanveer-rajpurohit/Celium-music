@@ -57,6 +57,8 @@ fun LibraryScreen(
     onClearHistory: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onShuffle: (List<MusicItem.Song>) -> Unit = {},
+    onImport: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
     val playlists by library.playlists.collectAsState(emptyList())
@@ -83,7 +85,11 @@ fun LibraryScreen(
         }
         when (tab) {
             LibraryTab.Playlists -> {
-                item { Row(Modifier.padding(horizontal = Space.m)) { ActionButton("New playlist", icon = app.celium.music.ui.components.Icon.Plus, onClick = onNewPlaylist) } }
+                item { Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    ActionButton("New playlist", icon = app.celium.music.ui.components.Icon.Plus, onClick = onNewPlaylist)
+                    ActionButton("Import from link", icon = app.celium.music.ui.components.Icon.Share, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onImport)
+                    ActionButton("Your stats", icon = app.celium.music.ui.components.Icon.Sparkle, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onOpenStats)
+                } }
                 if (playlists.isEmpty()) item { Empty("No playlists yet. Create one, or long-press any song and choose Add to playlist.") }
                 items(playlists, key = { it.id }) { pl ->
                     Row(

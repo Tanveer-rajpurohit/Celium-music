@@ -97,7 +97,7 @@ class HomeFeed(
         val plays = library.playsSince(t - 400L * DAY)
         val liked = library.liked.first()
         // Variety changes every half hour (each rebuild), not once a day.
-        val profile = FeedRanker.Profile.build(plays, liked, favourites, t).copy(day = (t / VARIETY_MS).toInt())
+        val profile = FeedRanker.Profile.build(plays, liked, favourites, t, settings.notInterested()).copy(day = (t / VARIETY_MS).toInt())
         val aff = profile.affinity
         val topArtists = topArtistNames(plays, aff)
         // "Because you like X": your most played artist, else a favourite (rotated daily).

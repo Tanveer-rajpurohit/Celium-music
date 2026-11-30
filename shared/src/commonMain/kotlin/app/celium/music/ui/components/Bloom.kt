@@ -100,9 +100,10 @@ fun Modifier.meshGlow(glow: Glow): Modifier = this.drawBehind {
  * the art itself blown up, blurred and faded in so the photo's shapes show through the haze.
  */
 @Composable
-fun ArtBloom(url: String?, seed: String, modifier: Modifier = Modifier, blur: Dp = 48.dp, colors: List<Color>? = null) {
+fun ArtBloom(url: String?, seed: String, modifier: Modifier = Modifier, blur: Dp = 48.dp, colors: List<Color>? = null, animated: Boolean = false) {
     val glow = glowFor(colors?.firstOrNull() ?: app.celium.music.ui.color.rememberArtColors(url)?.primary, seed)
-    Box(modifier.meshGlow(glow)) {
+    Box(if (animated) modifier else modifier.meshGlow(glow)) {
+        if (animated) AnimatedGlow(glow, Modifier.fillMaxSize())
         if (url != null) AsyncImage(
             model = Thumbnails.sized(url, 120),
             contentDescription = null,

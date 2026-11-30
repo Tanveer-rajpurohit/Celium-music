@@ -84,6 +84,7 @@ private sealed interface Route {
     data class Browse(val ref: BrowseRef, val title: String) : Route
     data class LocalPlaylist(val id: Long) : Route
     data class Songs(val list: app.celium.music.ui.home.SongList) : Route
+    data object Stats : Route
 }
 
 /** What the shared ⋮ sheet is showing. */
@@ -125,6 +126,7 @@ private fun AppContent(container: AppContainer) {
     }
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     var menu by remember { mutableStateOf<Menu?>(null) }
+    @Suppress("DEPRECATION") val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
     val swipePlayNext: (MusicItem) -> Unit = { item ->
         if (item is MusicItem.Song) { container.playback.playNext(item); showToast("Playing next: ${displayTitle(item)}") }
@@ -248,6 +250,26 @@ private fun AppContent(container: AppContainer) {
                 onSwipePlayNext = swipePlayNext,
                 onUnlike = { s -> uiScope.launch { library.setLiked(s, false) }; showToast("Removed from Liked") { uiScope.launch { library.setLiked(s, true) } } },
                 onClearHistory = { uiScope.launch { library.clearHistory() }; showToast("History cleared") },
+                onOpenStats = { stack.add(Route.Stats) },
+                onImport = {
+                    prompt = Prompt("Paste a YouTube Music or YouTube playlist link", "", "Import") { link ->
+                        showToast("Importing…")
+                        uiScope.launch {
+                            try {
+                                val (name, n) = container.importPlaylist(link)
+                                showToast("Imported \"$name\" · $n songs")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: IllegalArgumentException) {
+                                showToast(e.message ?: "That isn't a playlist link.")
+                            } catch (e: IllegalStateException) {
+                                showToast(e.message ?: "No songs found in that playlist.")
+                            } catch (e: Exception) {
+                                showToast("Couldn't import. Check your connection and try again.")
+                            }
+                        }
+                    }
+                },
                 onShuffle = shuffle,
             )
             is Route.LocalPlaylist -> PlaylistScreen(
@@ -277,6 +299,7 @@ private fun AppContent(container: AppContainer) {
                     onAddToPlaylist = addToPlaylist, onMore = moreWith, onRemoved = { msg, undo -> showToast(msg, undo) },
                 )
             }
+            Route.Stats -> app.celium.music.ui.library.StatsScreen(library, content, onBack = { stack.removeLast() }, onPlay = play)
             Route.Diagnostics -> DiagnosticsScreen(viewModel { DiagnosticsViewModel(container) }, onBack = { stack.removeLast() })
             is Route.Browse -> BrowseScreen(
                 viewModel(key = route.ref.toString()) { BrowseViewModel(container.guestBrowse, route.ref, route.title) }, route.ref,
@@ -333,6 +356,8 @@ private fun AppContent(container: AppContainer) {
                     onOpenAlbum = song.album?.let { al -> { close(); stack.add(Route.Browse(al, song.albumTitle ?: "Album")) } },
                     extra = m.extra.map { x -> x.copy(onClick = { close(); x.onClick() }) },
                     startOnPlaylists = m.playlists,
+                    onShare = { clipboard.setText(androidx.compose.ui.text.AnnotatedString("https://song.link/y/${song.videoId}")); close(); showToast("Link copied: song.link opens it in any music app") },
+                    onNotInterested = { whole -> close(); uiScope.launch { container.notInterested(song, whole) }; showToast(if (whole) "You won't get suggestions from ${song.artists.firstOrNull()?.name}" else "Got it. We won't suggest this song.") },
                 )
             }
             is Menu.Generic -> app.celium.music.ui.components.ActionSheet(

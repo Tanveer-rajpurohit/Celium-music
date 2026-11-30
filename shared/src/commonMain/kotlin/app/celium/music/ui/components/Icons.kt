@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.celium.music.ui.theme.CeliumColors
 
 /** Thin line icons drawn in code (one consistent family, no icon font). */
-enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close, Up, More, Check, PlaylistAdd, Trash, Edit, Radio, Lyrics, Timer, ChevronRight, Sparkle, Palette, Person, Album }
+enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close, Up, More, Check, PlaylistAdd, Trash, Edit, Radio, Lyrics, Timer, ChevronRight, Sparkle, Palette, Person, Album, Share }
 
 @Composable
 fun LineIcon(icon: Icon, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = CeliumColors.TextPrimary) {
@@ -71,6 +71,7 @@ private fun DrawScope.drawIcon(icon: Icon, color: Color) {
         Icon.Sparkle -> path(fill = true) { moveTo(p(.5f, .1f).x, p(0f, .1f).y); quadraticTo(p(.56f, .44f).x, p(0f, .44f).y, p(.9f, .5f).x, p(0f, .5f).y); quadraticTo(p(.56f, .56f).x, p(0f, .56f).y, p(.5f, .9f).x, p(0f, .9f).y); quadraticTo(p(.44f, .56f).x, p(0f, .56f).y, p(.1f, .5f).x, p(0f, .5f).y); quadraticTo(p(.44f, .44f).x, p(0f, .44f).y, p(.5f, .1f).x, p(0f, .1f).y); close() }
         Icon.Palette -> { drawCircle(color, w * .34f, p(.5f, .5f), style = s); drawCircle(color, w * .05f, p(.38f, .36f)); drawCircle(color, w * .05f, p(.6f, .34f)); drawCircle(color, w * .05f, p(.68f, .54f)) }
         Icon.Person -> { drawCircle(color, w * .15f, p(.5f, .34f), style = s); drawArc(color, 200f, 140f, false, p(.2f, .58f), Size(w * .6f, w * .5f), style = s) }
+        Icon.Share -> { line(p(.5f, .16f), p(.5f, .6f)); line(p(.5f, .16f), p(.34f, .32f)); line(p(.5f, .16f), p(.66f, .32f)); path { moveTo(p(.3f, .46f).x, p(0f, .46f).y); lineTo(p(.22f, 0f).x, p(0f, .46f).y); lineTo(p(.22f, 0f).x, p(0f, .84f).y); lineTo(p(.78f, 0f).x, p(0f, .84f).y); lineTo(p(.78f, 0f).x, p(0f, .46f).y); lineTo(p(.7f, 0f).x, p(0f, .46f).y) } }
         Icon.Album -> { drawCircle(color, w * .34f, p(.5f, .5f), style = s); drawCircle(color, w * .08f, p(.5f, .5f), style = s) }
     }
 }
