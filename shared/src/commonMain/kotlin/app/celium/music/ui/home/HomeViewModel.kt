@@ -13,7 +13,8 @@ sealed interface HomeEvent {
 class HomeViewModel(private val feed: HomeFeed) : ViewModel() {
     val state: StateFlow<HomeFeedState> = feed.state
 
-    init { feed.refreshIfStale() }
+    // Fresh feed every time Home opens (the saved copy only fills the screen while it builds).
+    init { feed.refreshAfterListening() }
 
     fun onEvent(e: HomeEvent) = when (e) {
         HomeEvent.Retry -> feed.refresh()

@@ -192,15 +192,29 @@ class PlaybackController(
     fun setShuffle(on: Boolean) {
         val cur = queue.current
         if (!on || cur == null || cur.origin !in STATION_ORIGINS) { session.update { it.copy(queue = it.queue.setShuffle(on)) }; return }
-        session.update { it.copy(queue = it.queue.setShuffle(true)) }
+        session.update { it.copy(queue = it.queue.setShuffleFlag()) }
+        val mixedNow = interleaveFresh(cur.origin)
+        // Refill in the background; if nothing new was ready, mix the new songs in when they arrive.
         radioJob?.cancel()
-        radioJob = scope.launch {
-            val seeds = (listOf(cur.song) + queue.upNext.map { it.song }.shuffled().take(2)).distinctBy { it.videoId }
-            val played = queue.entries.take(queue.index + 1).map { it.song.videoId }.toSet()
-            val fresh = seeds.flatMap { fetchRadio(it) } + queue.upNext.filter { it.origin != QueueOrigin.User }.map { it.song }
-            val mixed = SmartShuffle.spread(fresh.filter { it.videoId !in played }.distinctBy { it.videoId }) { it.artists.firstOrNull()?.name }
-            if (mixed.isNotEmpty()) session.update { it.copy(queue = it.queue.replaceUpcoming(mixed.take(STATION_SIZE), cur.origin).setShuffleFlag()) }
-        }
+        radioJob = scope.launch { refillPool(); if (!mixedNow && queue.shuffled) interleaveFresh(cur.origin) }
+    }
+
+    /**
+     * Station shuffle: keeps the original suggestions in order and slots new related songs from the
+     * pool between them (original, new, original, new…). Returns false if there was nothing new.
+     */
+    private fun interleaveFresh(origin: QueueOrigin): Boolean {
+        val originals = queue.upNext.filter { it.origin != QueueOrigin.User }.map { it.song }
+        val known = queue.entries.map { it.song.videoId }.toSet()
+        val fresh = pool.filter { it.videoId !in known }.shuffled()
+        if (fresh.isEmpty()) return false
+        pool.removeAll { p -> fresh.any { it.videoId == p.videoId } }
+        val mixed = buildList {
+            val o = originals.iterator(); val f = fresh.iterator()
+            while (o.hasNext() || f.hasNext()) { if (o.hasNext()) add(o.next()); if (f.hasNext()) add(f.next()) }
+        }.distinctBy { it.videoId }
+        session.update { it.copy(queue = it.queue.replaceUpcoming(mixed.take(STATION_SIZE * 2), origin).setShuffleFlag()) }
+        return true
     }
     fun seekTo(ms: Long) = player.seekTo(ms)
 

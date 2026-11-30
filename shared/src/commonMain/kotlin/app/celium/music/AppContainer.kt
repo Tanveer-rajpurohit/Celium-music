@@ -147,7 +147,7 @@ class AppContainer(
      */
     suspend fun importPlaylist(link: String): Pair<String, Int> {
         val id = playlistIdFrom(link) ?: throw IllegalArgumentException("That doesn't look like a playlist link. Copy the link from Share on a YouTube Music or YouTube playlist.")
-        val page = guestBrowse.browse(app.celium.music.sources.ytmusic.BrowseRef(if (id.startsWith("VL")) id else "VL$id"))
+        val page = guestBrowse.browseAll(app.celium.music.sources.ytmusic.BrowseRef(if (id.startsWith("VL")) id else "VL$id"))
         val songs = page.shelves.flatMap { it.items }.filterIsInstance<app.celium.music.sources.ytmusic.MusicItem.Song>().distinctBy { it.videoId }
         if (songs.isEmpty()) throw IllegalStateException("No songs found. The playlist may be private or empty.")
         val name = page.title?.takeIf { it.isNotBlank() } ?: "Imported playlist"
@@ -167,6 +167,9 @@ class AppContainer(
         playback.dropSuggestions { s -> s.videoId == song.videoId || (wholeArtist && s.artists.any { it.name.equals(artist, true) }) }
         homeFeed.refreshAfterListening()
     }
+
+    /** The app came back to the foreground: refresh Home if it's a few minutes old. */
+    fun onResume() = homeFeed.refreshIfStale()
 
     /** Work started once at launch, in the background so the first frame isn't delayed. */
     fun onAppStart(onError: (Throwable) -> Unit) {
@@ -188,7 +191,7 @@ class AppContainer(
                 if (ms > 0) scope.launch {
                     runCatching { library.recordPlay(song, startedAt, ms, completed, reason) }
                     // Every few songs, refresh Home quietly so it follows what you listen to.
-                    if (completed && ++finished % 3 == 0) { profileCache = null; homeFeed.refreshAfterListening() }
+                    if (completed) { finished++; profileCache = null; homeFeed.refreshAfterListening() }
                 }
             }
         }

@@ -26,6 +26,9 @@ private data class NextBody(
 )
 
 @Serializable
+private data class ContinuationBody(val context: GuestContext, val continuation: String)
+
+@Serializable
 private data class SuggestBody(val context: GuestContext, val input: String)
 
 @Serializable
@@ -45,6 +48,29 @@ class GuestBrowse(
         val visitor = sessions.current().visitorData
         val body = GuestJson.encodeToString(BrowseBody.serializer(), BrowseBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), ref.browseId, ref.params))
         return BrowseParser.parsePage(post("browse", visitor, body))
+    }
+
+    /**
+     * A playlist with all its pages (YouTube returns about 100 songs per page), up to [maxSongs].
+     */
+    suspend fun browseAll(ref: BrowseRef, maxSongs: Int = 5_000): BrowsePage {
+        val first = browse(ref)
+        var token = first.continuation ?: return first
+        val more = mutableListOf<MusicItem>()
+        val visitor = sessions.current().visitorData
+        var pages = 0
+        while (more.size + first.shelves.sumOf { it.items.size } < maxSongs && pages < 60) {
+            val body = GuestJson.encodeToString(ContinuationBody.serializer(), ContinuationBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), token))
+            val (items, next) = BrowseParser.parseContinuation(post("browse", visitor, body, query = "&ctoken=$token&continuation=$token&type=next"))
+            more += items
+            pages++
+            token = next ?: break
+            if (items.isEmpty()) break
+        }
+        val shelves = first.shelves.toMutableList()
+        val i = shelves.indexOfFirst { it.layout == ShelfLayout.List }
+        if (i >= 0) shelves[i] = shelves[i].copy(items = shelves[i].items + more) else shelves += Shelf("", more, ShelfLayout.List)
+        return first.copy(shelves = shelves, continuation = null)
     }
 
     suspend fun search(query: String): BrowsePage {
@@ -67,9 +93,9 @@ class GuestBrowse(
         return RadioParser.parse(post("next", visitor, body))
     }
 
-    private suspend fun post(endpoint: String, visitor: String, body: String): String {
+    private suspend fun post(endpoint: String, visitor: String, body: String, query: String = ""): String {
         val client = ClientConfig.WEB_REMIX
-        val res = http.post(ClientConfig.API_BASE + "$endpoint?prettyPrint=false") {
+        val res = http.post(ClientConfig.API_BASE + "$endpoint?prettyPrint=false$query") {
             contentType(ContentType.Application.Json)
             header(HttpHeaders.UserAgent, client.userAgent)
             header("X-YouTube-Client-Name", client.clientId)

@@ -73,7 +73,8 @@ fun rememberArtColors(url: String?): ArtColors? {
         if (url == null || colors != null) return@LaunchedEffect
         val req = ImageRequest.Builder(ctx).data(app.celium.music.ui.components.Thumbnails.sized(url, 96)).size(48).build()
         val result = SingletonImageLoader.get(ctx).execute(req) as? SuccessResult ?: return@LaunchedEffect
-        val extracted = runCatching { extractArtColors(samplePixels(result.image)) }.getOrNull() ?: return@LaunchedEffect
+        // Off the UI thread: sampling a bitmap on the main thread made scrolling and startup stutter.
+        val extracted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { extractArtColors(samplePixels(result.image)) }.getOrNull() } ?: return@LaunchedEffect
         ArtColorCache.put(url, extracted)
         colors = extracted
     }

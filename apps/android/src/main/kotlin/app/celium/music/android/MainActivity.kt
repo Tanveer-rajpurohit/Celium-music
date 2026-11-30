@@ -12,4 +12,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { App((application as CeliumApp).container) }
     }
+
+    override fun onResume() {
+        super.onResume()
+        (application as CeliumApp).container.onResume()
+    }
 }

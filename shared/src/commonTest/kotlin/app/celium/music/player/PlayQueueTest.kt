@@ -4,6 +4,7 @@ import app.celium.music.sources.ytmusic.MusicItem
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 class PlayQueueTest {
@@ -57,7 +58,9 @@ class PlayQueueTest {
         val big = PlayQueue().start((1..20).map { s("$it") }, start = 3)
         val sh = big.setShuffle(true, Random(42))
         assertEquals("4", sh.current?.song?.videoId)
-        assertEquals(big.ids().take(4), sh.ids().take(4))
+        assertEquals(0, sh.index, "the playing song leads the shuffled list")
+        // Songs that came before the current one are shuffled into what's next too.
+        assertTrue(listOf("1", "2", "3").all { it in sh.upNext.map { e -> e.song.videoId } })
         assertEquals(big.ids().toSet(), sh.ids().toSet())
         assertEquals(big.ids(), sh.setShuffle(false).ids())
     }

@@ -119,8 +119,11 @@ data class PlayQueue(
     fun setShuffle(on: Boolean, random: Random = Random.Default): PlayQueue {
         if (on == shuffled || isEmpty) return copy(shuffled = on)
         return if (on) {
-            val head = entries.take(index + 1)
-            copy(entries = head + SmartShuffle.spread(entries.drop(index + 1), random) { it.song.artists.firstOrNull()?.name }, shuffled = true, unshuffled = entries)
+            // The whole list is shuffled (not just what's left after the current song); the current
+            // song keeps playing and becomes the first entry.
+            val cur = entries[index]
+            val others = entries.filterIndexed { i, _ -> i != index }
+            copy(entries = listOf(cur) + SmartShuffle.spread(others, random) { it.song.artists.firstOrNull()?.name }, index = 0, shuffled = true, unshuffled = entries)
         } else {
             val original = unshuffled ?: entries
             val cur = current?.id

@@ -92,7 +92,7 @@ class BrowseViewModel(private val browse: GuestBrowse, private val ref: BrowseRe
     private fun load() = viewModelScope.launch {
         _state.value = _state.value.copy(loading = true, error = null)
         _state.value = try {
-            _state.value.copy(page = browse.browse(ref), loading = false)
+            _state.value.copy(page = if (ref.browseId.startsWith("VL")) browse.browseAll(ref, maxSongs = 1_000) else browse.browse(ref), loading = false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

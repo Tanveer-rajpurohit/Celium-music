@@ -99,4 +99,6 @@ data class BrowsePage(
     val subtitle: String?,
     val thumbnailUrl: String?,
     val shelves: List<Shelf>,
+    /** Token for the next page of a long playlist, if there is one. */
+    val continuation: String? = null,
 )

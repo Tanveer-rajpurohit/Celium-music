@@ -61,6 +61,22 @@ class HomeFeed(
     /** Guest pages change slowly; reuse them for [GUEST_TTL] so quiet rebuilds stay cheap. */
     private var guestCache: Pair<Long, FeedSnapshot>? = null
 
+    init {
+        // Recently played follows history live, without waiting for a rebuild.
+        scope.launch {
+            library.history.collect { plays ->
+                val recent = plays.sortedByDescending { it.startedAt }.map { it.song }.distinctBy { it.videoId }.take(15)
+                _state.update { st ->
+                    if (st.shelves.isEmpty() || recent.size < 3) return@update st
+                    val shelf = FeedShelf(FeedKind.RecentlyPlayed, "Recently played", recent, id = "recent")
+                    val i = st.shelves.indexOfFirst { it.kind == FeedKind.RecentlyPlayed }
+                    val at = if (i >= 0) i else st.shelves.indexOfFirst { it.kind !in MIX_KINDS }.coerceAtLeast(0)
+                    st.copy(shelves = st.shelves.toMutableList().apply { if (i >= 0) set(i, shelf) else add(at, shelf) })
+                }
+            }
+        }
+    }
+
     /** Rebuilds if the feed is older than [STALE_MS] (opening Home after a while). */
     fun refreshIfStale() { if (now() - builtAt > STALE_MS && job?.isActive != true) refresh() }
 
@@ -217,9 +233,9 @@ class HomeFeed(
         private const val CACHE_KEY = "home_feed_v1"
         private const val GUEST_TIMEOUT = 20_000L
         private const val PERSONAL_TIMEOUT = 12_000L
-        private const val STALE_MS = 30 * 60_000L
-        private const val GUEST_TTL = 30 * 60_000L
-        private const val VARIETY_MS = 30 * 60_000L
+        private const val STALE_MS = 2 * 60_000L
+        private const val GUEST_TTL = 10 * 60_000L
+        private const val VARIETY_MS = 10 * 60_000L
         private val PERSONALISED = setOf(FeedKind.Hero, FeedKind.QuickPicks, FeedKind.ForYou, FeedKind.LanguageMix)
 
         /** Kinds shown as big mix cards in the "Top picks" carousel. */

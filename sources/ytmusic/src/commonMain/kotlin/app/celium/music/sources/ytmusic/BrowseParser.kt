@@ -33,12 +33,36 @@ object BrowseParser {
             }
         }
         val header = findHeader(root, sections)
+        // Long playlists come in pages; the first token is inside the track shelf.
+        val playlistShelf = sections.firstNotNullOfOrNull { it["musicPlaylistShelfRenderer"].obj ?: it["musicShelfRenderer"].obj }
         return BrowsePage(
+            continuation = playlistShelf?.let { continuationIn(it) },
             title = header?.first,
             subtitle = header?.second,
             thumbnailUrl = header?.third,
             shelves = mergeResultSections(sections.mapNotNull { parseSection(it.obj) }).filter { it.items.isNotEmpty() },
         )
+    }
+
+    /**
+     * Next page of a long playlist: items and the token for the page after (null at the end).
+     * Handles both response shapes YouTube Music uses.
+     */
+    fun parseContinuation(json: String): Pair<List<MusicItem>, String?> {
+        val root = GuestJson.parseToJsonElement(json).obj
+        val old = root["continuationContents"]["musicPlaylistShelfContinuation"].obj ?: root["continuationContents"]["musicShelfContinuation"].obj
+        val items = old?.get("contents")?.arr
+            ?: root["onResponseReceivedActions"].arr.flatMap { it["appendContinuationItemsAction"]["continuationItems"].arr }
+        val next = (old ?: root?.get("onResponseReceivedActions"))?.let { continuationIn(it) }
+        return items.mapNotNull { parseItem(it.obj) } to next
+    }
+
+    /** First continuation token anywhere under [e] (new: continuationCommand.token, old: nextContinuationData). */
+    internal fun continuationIn(e: JsonElement?): String? = when (e) {
+        is JsonObject -> e["continuationCommand"]["token"].str ?: e["nextContinuationData"]["continuation"].str
+            ?: e.values.firstNotNullOfOrNull { continuationIn(it) }
+        is JsonArray -> e.firstNotNullOfOrNull { continuationIn(it) }
+        else -> null
     }
 
     private fun findHeader(root: JsonObject?, sections: List<JsonElement>): Triple<String?, String?, String?>? {
