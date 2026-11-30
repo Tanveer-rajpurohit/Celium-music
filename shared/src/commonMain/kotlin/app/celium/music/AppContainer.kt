@@ -77,14 +77,20 @@ class AppContainer(
 
     val settings = SettingsStore(database, io)
 
+    /** Look and feel choices (Settings > Appearance). */
+    val appearance = app.celium.music.data.AppearanceStore(settings, scope)
+
+    /** Artist-page based mixes; caches artist pages for the session (feed + onboarding share it). */
+    val languageMixes = LanguageMixes(
+        browse = { ref -> guestBrowse.browse(ref) },
+        search = { q -> guestBrowse.search(q) },
+        ids = settings.artistIds,
+        daySeed = { (Clock.System.now().toEpochMilliseconds() / 86_400_000L).toInt() },
+    )
+
     val defaultFeed = DefaultFeed(
         browse = { ref -> guestBrowse.browse(ref) },
-        mixes = LanguageMixes(
-            browse = { ref -> guestBrowse.browse(ref) },
-            search = { q -> guestBrowse.search(q) },
-            ids = settings.artistIds,
-            daySeed = { (Clock.System.now().toEpochMilliseconds() / 86_400_000L).toInt() },
-        ),
+        mixes = languageMixes,
         languages = { settings.languages(region) },
         favouriteArtists = { settings.favouriteArtists() },
     )
@@ -109,19 +115,30 @@ class AppContainer(
     /** Plain client for album art (image CDNs need no YouTube headers and get no cookies). */
     val imageHttp = HttpClient(httpEngine)
 
-    /** Personal shelves from local history (F086, F089); empty until there are 8+ plays. */
-    suspend fun personalShelves(feed: List<app.celium.music.sources.ytmusic.FeedShelf>): List<app.celium.music.sources.ytmusic.FeedShelf> {
-        val now = Clock.System.now().toEpochMilliseconds()
-        val plays = library.playsSince(now - 400L * 86_400_000L)
-        if (plays.size < 8) return emptyList()
-        val liked = library.liked.first()
-        val aff = app.celium.music.recommend.Recommender.affinity(plays, liked, now)
-        val candidates = feed.flatMap { it.items }.filterIsInstance<app.celium.music.sources.ytmusic.MusicItem.Song>()
-        return listOfNotNull(
-            app.celium.music.recommend.Recommender.quickPicks(aff, plays, candidates, now).takeIf { it.size >= 4 }?.let { app.celium.music.sources.ytmusic.FeedShelf(app.celium.music.sources.ytmusic.FeedKind.QuickPicks, "Quick picks for you", it) },
-            app.celium.music.recommend.Recommender.onRepeat(plays, now).takeIf { it.size >= 3 }?.let { app.celium.music.sources.ytmusic.FeedShelf(app.celium.music.sources.ytmusic.FeedKind.OnRepeat, "On repeat", it) },
-            app.celium.music.recommend.Recommender.rediscover(plays, now).takeIf { it.size >= 3 }?.let { app.celium.music.sources.ytmusic.FeedShelf(app.celium.music.sources.ytmusic.FeedKind.Rediscover, "Rediscover", it) },
+    /** Home feed: built once in the background, ranked on the device, saved for instant start. */
+    val homeFeed by lazy {
+        app.celium.music.feed.HomeFeed(
+            defaultFeed = defaultFeed,
+            mixes = languageMixes,
+            settings = settings,
+            library = library,
+            radio = { id -> guestBrowse.radio(id) },
+            scope = scope,
+            now = { Clock.System.now().toEpochMilliseconds() },
         )
+    }
+
+    /** Taste profile for autoplay ranking, refreshed at most every few minutes. */
+    private var profileCache: Pair<Long, app.celium.music.recommend.FeedRanker.Profile>? = null
+
+    private suspend fun profile(): app.celium.music.recommend.FeedRanker.Profile {
+        val now = Clock.System.now().toEpochMilliseconds()
+        profileCache?.takeIf { now - it.first < 5 * 60_000 }?.let { return it.second }
+        val p = app.celium.music.recommend.FeedRanker.Profile.build(
+            library.playsSince(now - 400L * 86_400_000L), library.liked.first(), settings.favouriteArtists(), now,
+        )
+        profileCache = now to p
+        return p
     }
 
     /** Work started once at launch, in the background so the first frame isn't delayed. */
@@ -132,7 +149,9 @@ class AppContainer(
         // Restore the last queue (shown paused), then keep the saved copy up to date (F026).
         scope.launch {
             applyRegion()
+            appearance.load()
             playback.autoplay = settings.autoplay()
+            playback.rankAutoplay = { _, candidates -> app.celium.music.recommend.FeedRanker.rankRadio(candidates, profile()) }
             playback.normalize = settings.normalize()
             runCatching { queueStore.load() }.getOrNull()?.let { playback.restore(it.queue, it.positionMs) }
             playback.onPersist = { q, pos -> scope.launch { runCatching { queueStore.save(q, pos) } } }

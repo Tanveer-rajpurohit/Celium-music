@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.celium.music.ui.theme.CeliumColors
 
 /** Thin line icons drawn in code (one consistent family, no icon font). */
-enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close, Up }
+enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close, Up, More, Check, PlaylistAdd, Trash, Edit, Radio, Lyrics, Timer, ChevronRight, Sparkle, Palette, Person, Album }
 
 @Composable
 fun LineIcon(icon: Icon, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = CeliumColors.TextPrimary) {
@@ -58,5 +58,19 @@ private fun DrawScope.drawIcon(icon: Icon, color: Color) {
         Icon.Queue -> { line(p(.2f, .3f), p(.8f, .3f)); line(p(.2f, .5f), p(.8f, .5f)); line(p(.2f, .7f), p(.56f, .7f)) }
         Icon.Up -> { line(p(.24f, .62f), p(.5f, .36f)); line(p(.5f, .36f), p(.76f, .62f)) }
         Icon.Close -> { line(p(.26f, .26f), p(.74f, .74f)); line(p(.74f, .26f), p(.26f, .74f)) }
+        Icon.More -> listOf(.26f, .5f, .74f).forEach { y -> drawCircle(color, w * .065f, p(.5f, y)) }
+        Icon.Check -> { line(p(.22f, .52f), p(.42f, .72f)); line(p(.42f, .72f), p(.8f, .3f)) }
+        Icon.PlaylistAdd -> { line(p(.16f, .28f), p(.64f, .28f)); line(p(.16f, .48f), p(.64f, .48f)); line(p(.16f, .68f), p(.44f, .68f)); line(p(.7f, .56f), p(.7f, .86f)); line(p(.55f, .71f), p(.85f, .71f)) }
+        Icon.Trash -> { line(p(.2f, .28f), p(.8f, .28f)); line(p(.4f, .28f), p(.42f, .18f)); line(p(.42f, .18f), p(.58f, .18f)); line(p(.58f, .18f), p(.6f, .28f))
+            path { moveTo(p(.27f, .28f).x, p(0f, .28f).y); lineTo(p(.32f, 0f).x, p(0f, .84f).y); lineTo(p(.68f, 0f).x, p(0f, .84f).y); lineTo(p(.73f, 0f).x, p(0f, .28f).y) } }
+        Icon.Edit -> { path { moveTo(p(.2f, .8f).x, p(0f, .8f).y); lineTo(p(.24f, 0f).x, p(0f, .62f).y); lineTo(p(.66f, 0f).x, p(0f, .2f).y); lineTo(p(.8f, 0f).x, p(0f, .34f).y); lineTo(p(.38f, 0f).x, p(0f, .76f).y); close() } }
+        Icon.Radio -> { drawCircle(color, w * .08f, p(.5f, .5f)); drawArc(color, -45f, 90f, false, p(.22f, .22f), Size(w * .56f, w * .56f), style = s); drawArc(color, 135f, 90f, false, p(.22f, .22f), Size(w * .56f, w * .56f), style = s); drawArc(color, -45f, 90f, false, p(.06f, .06f), Size(w * .88f, w * .88f), style = s); drawArc(color, 135f, 90f, false, p(.06f, .06f), Size(w * .88f, w * .88f), style = s) }
+        Icon.Lyrics -> { drawRoundRect(color, p(.18f, .2f), Size(w * .64f, w * .5f), androidx.compose.ui.geometry.CornerRadius(w * .12f), style = s); line(p(.34f, .7f), p(.3f, .84f)); line(p(.32f, .38f), p(.68f, .38f)); line(p(.32f, .52f), p(.56f, .52f)) }
+        Icon.Timer -> { drawCircle(color, w * .3f, p(.5f, .56f), style = s); line(p(.5f, .56f), p(.5f, .4f)); line(p(.42f, .14f), p(.58f, .14f)) }
+        Icon.ChevronRight -> { line(p(.4f, .24f), p(.66f, .5f)); line(p(.66f, .5f), p(.4f, .76f)) }
+        Icon.Sparkle -> path(fill = true) { moveTo(p(.5f, .1f).x, p(0f, .1f).y); quadraticTo(p(.56f, .44f).x, p(0f, .44f).y, p(.9f, .5f).x, p(0f, .5f).y); quadraticTo(p(.56f, .56f).x, p(0f, .56f).y, p(.5f, .9f).x, p(0f, .9f).y); quadraticTo(p(.44f, .56f).x, p(0f, .56f).y, p(.1f, .5f).x, p(0f, .5f).y); quadraticTo(p(.44f, .44f).x, p(0f, .44f).y, p(.5f, .1f).x, p(0f, .1f).y); close() }
+        Icon.Palette -> { drawCircle(color, w * .34f, p(.5f, .5f), style = s); drawCircle(color, w * .05f, p(.38f, .36f)); drawCircle(color, w * .05f, p(.6f, .34f)); drawCircle(color, w * .05f, p(.68f, .54f)) }
+        Icon.Person -> { drawCircle(color, w * .15f, p(.5f, .34f), style = s); drawArc(color, 200f, 140f, false, p(.2f, .58f), Size(w * .6f, w * .5f), style = s) }
+        Icon.Album -> { drawCircle(color, w * .34f, p(.5f, .5f), style = s); drawCircle(color, w * .08f, p(.5f, .5f), style = s) }
     }
 }

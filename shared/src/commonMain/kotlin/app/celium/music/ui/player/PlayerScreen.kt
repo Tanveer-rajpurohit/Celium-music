@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -79,14 +80,33 @@ import app.celium.music.ui.theme.Space
 
 /** Full player (F023): art-coloured glow, breathing art, one transport row, Up next. Swipe down closes. */
 @Composable
-fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClose: () -> Unit, onOpenQueue: () -> Unit, lyrics: (@Composable (MusicItem.Song, Long) -> Unit)? = null) {
+fun PlayerScreen(
+    playback: PlaybackController,
+    library: LibraryRepository,
+    onClose: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onAddToPlaylist: (MusicItem.Song) -> Unit = {},
+    onMore: (MusicItem.Song) -> Unit = {},
+    lyrics: (@Composable (MusicItem.Song, Long) -> Unit)? = null,
+) {
+    val look = app.celium.music.ui.theme.LocalAppearance.current
     val scope = rememberCoroutineScope()
     val np by playback.nowPlaying.collectAsStateWithLifecycle()
     val now = np
     val colors = rememberArtColors(now?.song?.thumbnailUrl)
     val frost = Color.White.copy(alpha = 0.16f)
     Box(Modifier.fillMaxSize()) {
-        now?.let { ArtBloom(it.song.thumbnailUrl, it.song.key, Modifier.fillMaxSize(), blur = 90.dp, colors = colors?.list) }
+        now?.let {
+            when (look.playerBackground) {
+                app.celium.music.ui.theme.PlayerBackground.Glow -> ArtBloom(it.song.thumbnailUrl, it.song.key, Modifier.fillMaxSize(), blur = 90.dp, colors = colors?.list)
+                app.celium.music.ui.theme.PlayerBackground.Blur -> Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    coil3.compose.AsyncImage(it.song.thumbnailUrl?.let { u -> app.celium.music.ui.components.Thumbnails.sized(u, 200) }, null,
+                        Modifier.fillMaxSize().blur(60.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+                }
+                app.celium.music.ui.theme.PlayerBackground.Solid -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(app.celium.music.ui.components.glowFor(colors?.primary, it.song.key).deep, Color(0xFF070B10)))))
+            }
+        }
         if (now == null) {
             Column(Modifier.safeDrawingPadding().padding(Space.l)) { GlassCircleButton(Icon.Down, "Close player", onClose); BasicText("Nothing is playing.", style = CeliumType.Body) }
             return@Box
@@ -94,7 +114,7 @@ fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClo
         val p = now.player
         val playing = p.status == PlaybackStatus.Playing && now.error == null
         val breathe by rememberInfiniteTransition().animateFloat(1f, 1.025f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-        val artScale by animateFloatAsState(if (playing) breathe else 0.92f, spring(dampingRatio = 0.7f, stiffness = 200f))
+        val artScale by animateFloatAsState(if (playing) (if (look.breathingArt && !look.reduceMotion) breathe else 1f) else 0.92f, spring(dampingRatio = 0.7f, stiffness = 200f))
         BoxWithConstraints(
             Modifier.fillMaxSize()
                 .pointerInput(Unit) {
@@ -121,7 +141,7 @@ fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClo
                     now.song.thumbnailUrl,
                     Modifier.padding(vertical = Space.s).size(artSize)
                         .graphicsLayer { scaleX = artScale; scaleY = artScale }
-                        .shadow(32.dp, RoundedCornerShape(Radius.xl), ambientColor = colors?.tertiary ?: Color.Black, spotColor = colors?.tertiary ?: Color.Black),
+                        .shadow(32.dp, RoundedCornerShape(Radius.xl), ambientColor = app.celium.music.ui.components.glowFor(colors?.primary, now.song.key).deep, spotColor = app.celium.music.ui.components.glowFor(colors?.primary, now.song.key).deep),
                     RoundedCornerShape(Radius.xl), sizePx = 1080,
                 )
                 val liked by library.isLiked(now.song.videoId).collectAsState(false)
@@ -130,7 +150,7 @@ fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClo
                         BasicText(displayTitle(now.song), Modifier.semantics { heading() }, style = CeliumType.Display.copy(color = Color.White, fontSize = 28.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         BasicText(now.song.artistLine, style = CeliumType.Body.copy(color = Color.White.copy(alpha = 0.8f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    GlassCircleButton(if (liked) Icon.HeartFilled else Icon.Heart, if (liked) "Remove from Liked" else "Like", { scope.launch { library.setLiked(now.song, !liked) } }, tint = Color.White, glassTint = frost)
+                    GlassCircleButton(Icon.More, "More options", { onMore(now.song) }, tint = Color.White, glassTint = frost)
                 }
                 val position = if (now.restored) now.restoredPositionMs else p.positionMs
                 val duration = if (p.durationMs > 0) p.durationMs else (now.song.durationSec ?: 0) * 1000L
@@ -148,7 +168,7 @@ fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClo
                     p.status == PlaybackStatus.Buffering -> BasicText("Buffering…", style = CeliumType.Caption.copy(color = Color.White))
                 }
                 val q = now.queue
-                val accent = colors?.secondary?.let { lighten(it) } ?: CeliumColors.Accent
+                val accent = app.celium.music.ui.components.glowFor(colors?.primary, now.song.key).light
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     GlassCircleButton(Icon.Shuffle, if (q.shuffled) "Shuffle on" else "Shuffle off", { playback.setShuffle(!q.shuffled) }, size = 48.dp, tint = if (q.shuffled) accent else Color.White, glassTint = if (q.shuffled) Color.White.copy(alpha = 0.32f) else frost)
                     GlassCircleButton(Icon.Previous, "Previous", playback::previous, size = 60.dp, tint = Color.White, glassTint = frost)
@@ -164,6 +184,11 @@ fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClo
                     )
                 }
                 if (q.repeat == app.celium.music.player.RepeatMode.One) BasicText("Repeating this song", style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.8f)))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    PlayerAction(if (liked) Icon.HeartFilled else Icon.Heart, if (liked) "Liked" else "Like") { scope.launch { library.setLiked(now.song, !liked) } }
+                    PlayerAction(Icon.PlaylistAdd, "Playlist") { onAddToPlaylist(now.song) }
+                    PlayerAction(Icon.Queue, "Queue", onOpenQueue)
+                }
                 SleepRow(playback)
                 q.upNext.firstOrNull()?.let { next -> UpNextPill(next.song, q.upNext.size, onOpenQueue) }
                 lyrics?.invoke(now.song, position)
@@ -171,6 +196,20 @@ fun PlayerScreen(playback: PlaybackController, library: LibraryRepository, onClo
             }
         }
     }
+}
+
+/** Icon over a small label, on frosted glass (player actions row). */
+@Composable
+private fun PlayerAction(icon: Icon, label: String, onClick: () -> Unit) = Column(
+    Modifier.clip(RoundedCornerShape(Radius.m)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = Space.m, vertical = Space.s)
+        .semantics(mergeDescendants = true) { contentDescription = label },
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(Space.xs),
+) {
+    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
+        app.celium.music.ui.components.LineIcon(icon, size = 20.dp, color = Color.White)
+    }
+    BasicText(label, style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.85f)))
 }
 
 /** Glass pill showing the next song (tap opens the queue). */
@@ -192,8 +231,6 @@ private fun UpNextPill(song: MusicItem.Song, count: Int, onOpen: () -> Unit) {
     }
 }
 
-/** Brighter version of an art colour for icons on the glow. */
-private fun lighten(c: Color) = Color(red = c.red + (1 - c.red) * 0.55f, green = c.green + (1 - c.green) * 0.55f, blue = c.blue + (1 - c.blue) * 0.55f)
 
 /** Sleep timer chips (F111): off, 15/30/45/60 min, end of song. */
 @Composable

@@ -55,7 +55,7 @@ fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, o
             Lyrics.Instrumental -> BasicText("Instrumental", style = CeliumType.Body.copy(color = Color.White.copy(alpha = 0.7f)))
             is Lyrics.Plain -> {
                 val lines = l.text.lines()
-                BasicText((if (expanded) lines else lines.take(10)).joinToString("\n"), style = CeliumType.Body.copy(color = Color.White, lineHeight = 24.sp))
+                BasicText((if (expanded) lines else lines.take(10)).joinToString("\n"), style = CeliumType.Body.copy(color = Color.White, fontSize = 15.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale, lineHeight = 24.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale))
                 if (lines.size > 10) ActionButton(if (expanded) "Show less" else "Show all") { expanded = !expanded }
             }
             is Lyrics.Synced -> {
@@ -71,7 +71,7 @@ fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, o
                         line.text.ifBlank { "♪" },
                         Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
                             .clip(RoundedCornerShape(Radius.s)).clickable(role = Role.Button) { onSeek(line.timeMs) }.padding(vertical = Space.xs),
-                        style = CeliumType.Title.copy(color = color, fontSize = 22.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
+                        style = CeliumType.Title.copy(color = color, fontSize = 22.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
                     )
                 }
                 ActionButton(if (expanded) "Follow along" else "Full lyrics") { expanded = !expanded }

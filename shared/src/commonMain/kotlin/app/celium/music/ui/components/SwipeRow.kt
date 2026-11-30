@@ -48,15 +48,21 @@ fun SwipeRow(
     modifier: Modifier = Modifier,
     rightLabel: String = "Play next",
     leftLabel: String = "Remove",
+    rightIcon: Icon = Icon.Next,
+    leftIcon: Icon = Icon.Trash,
     onSwipeRight: (() -> Unit)? = null,
     onSwipeLeft: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    if (onSwipeRight == null && onSwipeLeft == null) { Box(modifier) { content() }; return }
+    val enabled = app.celium.music.ui.theme.LocalAppearance.current.swipeActions
+    if (!enabled || (onSwipeRight == null && onSwipeLeft == null)) { Box(modifier) { content() }; return }
     var width by remember { mutableFloatStateOf(1f) }
     var drag by remember { mutableFloatStateOf(0f) }        // raw finger distance
     val settle = remember { Animatable(0f) }                // used only for the spring back
     var settling by remember { mutableFloatStateOf(0f) }
+    // Side of the current gesture (+1 right, -1 left). The strip for the other side never shows,
+    // even for a frame while the row settles.
+    var side by remember { mutableFloatStateOf(0f) }
     val limit = width * 0.32f
     val threshold = width * 0.22f
     // Rubber band: 1:1 until the limit, then a quarter of the extra distance.
@@ -75,8 +81,8 @@ fun SwipeRow(
                 )
             },
     ) {
-        if (abs(x) > 1f) {
-            val right = x > 0
+        if (abs(x) > 1f && sign(x) == side) {
+            val right = side > 0
             val armed = abs(x) >= threshold
             Row(
                 Modifier.matchParentSize().clip(RoundedCornerShape(Radius.l))
@@ -85,11 +91,15 @@ fun SwipeRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (right) androidx.compose.foundation.layout.Arrangement.Start else androidx.compose.foundation.layout.Arrangement.End,
             ) {
-                BasicText(
-                    if (right) rightLabel else leftLabel,
+                val fg = if (right) CeliumColors.OnAccent else Color.White
+                Row(
                     Modifier.graphicsLayer { val s = if (armed) 1.08f else 0.92f; scaleX = s; scaleY = s; alpha = if (armed) 1f else 0.7f },
-                    style = CeliumType.Body.copy(color = if (right) CeliumColors.OnAccent else Color.White),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s),
+                ) {
+                    LineIcon(if (right) rightIcon else leftIcon, size = 18.dp, color = fg)
+                    BasicText(if (right) rightLabel else leftLabel, style = CeliumType.Body.copy(color = fg))
+                }
             }
         }
         Box(
@@ -104,6 +114,7 @@ fun SwipeRow(
                             next < 0 && onSwipeLeft == null -> 0f
                             else -> next
                         }
+                        if (drag != 0f) side = sign(drag)
                     },
                     onDragStarted = { settle.stop(); settling = 0f },
                     onDragStopped = {
@@ -116,8 +127,12 @@ fun SwipeRow(
                         // Spring back to rest from wherever the finger let go.
                         settle.snapTo(end)
                         settling = end
-                        settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) { settling = value.takeIf { abs(it) > 0.5f } ?: 0f }
+                        // Critically damped: glides home without crossing zero, so the far side never peeks.
+                        settle.animateTo(0f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)) {
+                            settling = if (sign(value) == side && abs(value) > 0.5f) value else 0f
+                        }
                         settling = 0f
+                        side = 0f
                     },
                 ),
         ) { content() }

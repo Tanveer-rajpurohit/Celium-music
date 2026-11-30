@@ -31,13 +31,15 @@ fun Modifier.glass(shape: Shape, tint: Color = CeliumColors.GlassTint): Modifier
     if (LocalVisualPrefs.current.reduceTransparency) return this.clip(shape).background(CeliumColors.SurfaceRaised)
     // No backdrop to refract (e.g. over the player's own glow): frosted tint only.
     if (backdrop == null) return this.clip(shape).background(tint)
+    val full = app.celium.music.ui.theme.LocalAppearance.current.glass == app.celium.music.ui.theme.GlassLevel.Full
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
             vibrancy()
-            blur(6.dp.toPx())
-            lens(14.dp.toPx(), 28.dp.toPx())
+            blur(if (full) 6.dp.toPx() else 14.dp.toPx())
+            // Subtle: frosted blur only; Full: refraction at the edges too.
+            if (full) lens(14.dp.toPx(), 28.dp.toPx())
         },
         onDrawSurface = { drawRect(tint) },
     )
