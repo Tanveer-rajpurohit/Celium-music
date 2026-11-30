@@ -44,6 +44,8 @@ class AppContainer(
     /** Device region, used unless the user picks one in Settings. */
     private val deviceRegion: String = "US",
     debugNetworkLog: ((NetworkLogEntry) -> Unit)? = null,
+    /** Folder for offline downloads (app-private storage). */
+    downloadsDir: String = "downloads",
 ) {
     val scope = CoroutineScope(SupervisorJob() + io)
     val networkLog = NetworkLog(onEntry = debugNetworkLog)
@@ -96,7 +98,8 @@ class AppContainer(
     )
 
     val playback = PlaybackController(
-        resolve = { id -> streamResolver.resolve(id) },
+        // Downloaded songs play from the file (works offline); everything else streams as a guest.
+        resolve = { id -> downloads.localStream(id)?.let { app.celium.music.sources.ytmusic.ResolveResult.Success(it, emptyList()) } ?: streamResolver.resolve(id) },
         radio = { id -> guestBrowse.radio(id) },
         fallback = { defaultFeed.lastSongs },
         player = audioPlayer,
@@ -108,6 +111,11 @@ class AppContainer(
 
     /** Synced lyrics from LRCLIB (plain client, no YouTube headers or cookies). */
     val lyrics by lazy { app.celium.music.sources.lyrics.LyricsRepository(app.celium.music.sources.lyrics.LrcLib(imageHttp)) }
+
+    /** Offline downloads (F102): guest lane only, stored in [downloadsDir]. */
+    val downloads by lazy {
+        app.celium.music.data.DownloadRepository(database, io, downloadsDir, guestHttp, { id -> streamResolver.resolve(id) }, scope) { Clock.System.now().toEpochMilliseconds() }
+    }
 
     /** Likes, local playlists and play history (no account needed). */
     val library = LibraryRepository(database, io) { Clock.System.now().toEpochMilliseconds() }

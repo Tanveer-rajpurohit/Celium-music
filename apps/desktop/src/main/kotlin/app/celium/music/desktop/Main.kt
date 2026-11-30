@@ -41,6 +41,7 @@ fun main() {
         audioPlayer = VlcAudioPlayer.createOrNull() ?: UnavailableAudioPlayer(),
         isDebug = System.getProperty("celium.debug") != "false",
         appVersion = System.getProperty("celium.version") ?: "dev",
+        downloadsDir = java.io.File(app.celium.music.data.desktopDataDir(), "downloads").absolutePath,
         deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
         debugNetworkLog = if (debugNetwork) { e -> println("[net] ${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
     )

@@ -54,7 +54,8 @@ class VlcAudioPlayer private constructor(private val factory: MediaPlayerFactory
             stream.headers["Referer"]?.let { add(":http-referrer=$it") }
         }
         mp.submit {
-            mp.media().play(stream.url, *options.toTypedArray())
+            // Downloaded files are passed as a plain path (works with Windows drive letters too).
+            mp.media().play(if (stream.url.startsWith("file://")) stream.url.removePrefix("file://") else stream.url, *options.toTypedArray())
             applyVolume()
         }
     }

@@ -51,6 +51,8 @@ class HomeFeed(
     private val radio: suspend (String) -> List<MusicItem.Song>,
     private val scope: CoroutineScope,
     private val now: () -> Long,
+    /** First retry delay; doubles each time (tests pass a tiny value). */
+    private val retryDelayMs: Long = 4_000L,
 ) {
     private val _state = MutableStateFlow(HomeFeedState())
     val state: StateFlow<HomeFeedState> = _state
@@ -86,25 +88,35 @@ class HomeFeed(
     /** Starts (or restarts) building a fresh feed. Safe to call often; the last call wins. */
     fun refresh() {
         job?.cancel()
-        job = scope.launch {
+        job = scope.launch { rebuild() }
+    }
+
+    /** Builds a fresh feed now (with retries) and publishes it if it has real content. */
+    internal suspend fun rebuild() {
             if (!cacheLoaded) {
                 cacheLoaded = true
-                loadCache()?.let { cached -> _state.update { if (it.shelves.isEmpty()) it.copy(shelves = cached, fromCache = true) else it } }
+                loadCache()?.takeIf { hasFeed(it) }?.let { cached -> _state.update { if (it.shelves.isEmpty()) it.copy(shelves = cached, fromCache = true) else it } }
             }
             _state.update { it.copy(loading = true, error = null) }
-            val built = try { build() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            when {
-                built != null && built.isNotEmpty() -> {
+            // A build that couldn't reach YouTube Music has only your history in it. It must never
+            // replace a real feed (or the saved copy); retry a few times instead.
+            for (attempt in 0 until RETRIES) {
+                val built = try { build() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (built != null && hasFeed(built)) {
                     builtAt = now()
                     _state.value = HomeFeedState(built, loading = false)
                     saveCache(built)
+                    return
                 }
-                else -> _state.update {
-                    it.copy(loading = false, error = if (it.shelves.isEmpty()) "Couldn't load your feed. Check your connection." else null)
-                }
+                if (attempt < RETRIES - 1) kotlinx.coroutines.delay(retryDelayMs shl attempt)
             }
-        }
+            _state.update {
+                it.copy(loading = false, error = if (!hasFeed(it.shelves)) "Couldn't load your feed. Check your connection and tap Retry." else null)
+            }
     }
+
+    /** True when there is more than history: guest shelves or mixes. */
+    private fun hasFeed(shelves: List<FeedShelf>) = shelves.any { it.kind !in HISTORY_ONLY }
 
     private suspend fun build(): List<FeedShelf> = coroutineScope {
         val t = now()
@@ -137,9 +149,18 @@ class HomeFeed(
         guestCache?.takeIf { now() - it.first < GUEST_TTL }?.let { return it.second }
         var last: FeedSnapshot? = null
         withTimeoutOrNull(GUEST_TIMEOUT) { defaultFeed.load().collect { last = it } }
-        last?.takeIf { it.sources.none { s -> s.error != null } }?.let { guestCache = now() to it }
-        return last
+        val got = last?.takeIf { it.shelves.isNotEmpty() }
+        if (got != null) {
+            lastGoodGuest = got
+            if (got.sources.none { s -> s.error != null }) guestCache = now() to got
+            return got
+        }
+        // Nothing came back (offline, blocked, slow network): use the last good pages instead.
+        return lastGoodGuest
     }
+
+    /** Last guest snapshot that had shelves, kept for the whole session as a fallback. */
+    private var lastGoodGuest: FeedSnapshot? = null
 
     /** Forget cached guest pages (languages or region changed). */
     fun invalidate() { guestCache = null }
@@ -231,7 +252,9 @@ class HomeFeed(
     companion object {
         private const val DAY = 86_400_000L
         private const val CACHE_KEY = "home_feed_v1"
-        private const val GUEST_TIMEOUT = 20_000L
+        private const val GUEST_TIMEOUT = 30_000L
+        private const val RETRIES = 3
+        private val HISTORY_ONLY = setOf(FeedKind.RecentlyPlayed, FeedKind.OnRepeat, FeedKind.Rediscover)
         private const val PERSONAL_TIMEOUT = 12_000L
         private const val STALE_MS = 2 * 60_000L
         private const val GUEST_TTL = 10 * 60_000L

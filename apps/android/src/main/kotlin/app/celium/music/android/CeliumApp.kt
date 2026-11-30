@@ -29,6 +29,7 @@ class CeliumApp : Application() {
             },
             isMetered = { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered },
             appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "dev",
+            downloadsDir = java.io.File(filesDir, "downloads").absolutePath,
             deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
             debugNetworkLog = if (debuggable) { e -> Log.d("CeliumNet", "${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
         )

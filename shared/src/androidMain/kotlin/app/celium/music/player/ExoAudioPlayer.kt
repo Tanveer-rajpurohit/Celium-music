@@ -88,7 +88,8 @@ class ExoAudioPlayer(
             _state.value = PlayerState(PlaybackStatus.Buffering, title = meta.title)
             gain = meta.gain
             exo.volume = gain * userVolume
-            exo.setMediaSource(ProgressiveMediaSource.Factory(http).createMediaSource(item))
+            // DefaultDataSource handles both the guest HTTP stream and downloaded files (file://).
+            exo.setMediaSource(ProgressiveMediaSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(context, http)).createMediaSource(item))
             exo.prepare()
             exo.playWhenReady = true
             onPlaybackStart()

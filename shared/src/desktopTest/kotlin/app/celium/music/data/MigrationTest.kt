@@ -21,7 +21,7 @@ class MigrationTest {
             close()
         }
         val db = createDesktopDatabase(file)
-        assertEquals(4L, CeliumDatabase.Schema.version)
+        assertEquals(5L, CeliumDatabase.Schema.version)
         assertEquals("CgtOld00000000000000", SqlGuestSessionStore(db, Dispatchers.IO).latestUsable()?.visitorData)
         val settings = SettingsStore(db, Dispatchers.IO)
         settings.setLanguages(listOf("hi", "pa"))
