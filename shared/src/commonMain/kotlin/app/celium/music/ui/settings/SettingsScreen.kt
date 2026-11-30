@@ -48,6 +48,7 @@ import app.celium.music.ui.components.Icon
 import app.celium.music.ui.components.LineIcon
 import app.celium.music.ui.components.SwitchRow
 import app.celium.music.ui.components.TopBar
+import app.celium.music.ui.components.glassCard
 import app.celium.music.ui.theme.AccentChoice
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
@@ -95,7 +96,8 @@ fun SettingsScreen(
         favs = c.settings.favouriteArtists()
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        item { TopBar(onBack, "Settings") }
+        item { TopBar(onBack) }
+        item { app.celium.music.ui.components.ScreenTitle("Settings", Modifier.padding(horizontal = Space.m)) }
 
         item { Section(Icon.Palette, "Appearance") {
             Label("Theme")
@@ -115,7 +117,7 @@ fun SettingsScreen(
             Chips(FontChoice.entries, look.font, { it.label }) { v -> c.appearance.update { it.copy(font = v) } }
             Label("Lyrics size")
             Chips(listOf(0.8f, 1f, 1.2f, 1.4f, 1.6f), look.lyricsScale, { "${(it * 100).toInt()}%" }) { v -> c.appearance.update { it.copy(lyricsScale = v) } }
-            SwitchRow("Dot-matrix logo", look.dotLogo, "The Celium title on Home") { v -> c.appearance.update { it.copy(dotLogo = v) } }
+            SwitchRow("Film grain", look.grain, "Subtle texture over the background") { v -> c.appearance.update { it.copy(grain = v) } }
             SwitchRow("Breathing album art", look.breathingArt, "Art gently pulses while music plays") { v -> c.appearance.update { it.copy(breathingArt = v) } }
             SwitchRow("Swipe actions on songs", look.swipeActions, "Swipe right to play next, left to remove") { v -> c.appearance.update { it.copy(swipeActions = v) } }
             SwitchRow("Reduce motion", look.reduceMotion, "Fewer animations") { v -> c.appearance.update { it.copy(reduceMotion = v) } }
@@ -159,7 +161,7 @@ fun SettingsScreen(
         } }
 
         item { Section(Icon.Album, "About") {
-            BasicText("Celium Music ${c.appVersion}", style = CeliumType.Body)
+            BasicText("${app.celium.music.ui.components.APP_NAME} ${c.appVersion}", style = CeliumType.Body)
             BasicText("Plays YouTube Music as a guest; your account is never used for playback. Not affiliated with Google or YouTube.", style = CeliumType.Caption)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 ActionButton(if (showLicense) "Hide licenses" else "Licenses", style = ButtonStyle.Glass) { showLicense = !showLicense }
@@ -172,7 +174,7 @@ fun SettingsScreen(
 
 @Composable
 private fun Section(icon: Icon, title: String, content: @Composable () -> Unit) = Column(
-    Modifier.padding(horizontal = Space.m).fillMaxWidth().clip(RoundedCornerShape(Radius.l)).background(CeliumColors.SurfaceRaised).padding(Space.m),
+    Modifier.padding(horizontal = Space.m).fillMaxWidth().then(Modifier.glassCard()).padding(Space.m),
     verticalArrangement = Arrangement.spacedBy(Space.s),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -211,7 +213,7 @@ Celium Music is free software under the GNU General Public License v3.0.
 
 Built with code and ideas from: Echo Music and Metrolist (GPL-3.0), Echo by brahmkshatriya (Unabandon Public License), NewPipeExtractor (GPL-3.0).
 Libraries: Kotlin, kotlinx.coroutines, kotlinx.serialization, Compose Multiplatform, Ktor, Coil, SQLDelight, AndroidX Media3, Kyant Backdrop (Apache-2.0).
-Fonts: Space Grotesk, Inter and Doto (SIL Open Font License 1.1).
+Fonts: Space Grotesk, Inter and Jersey 10 (SIL Open Font License 1.1).
 Lyrics: LRCLIB. Music: YouTube Music, accessed as a guest.
 Full texts: LICENSE and CREDITS.md in the source repository.
 """.trim()

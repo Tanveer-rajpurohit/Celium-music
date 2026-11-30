@@ -59,7 +59,7 @@ fun ActionButton(
     val bg = when (style) {
         ButtonStyle.Accent -> CeliumColors.Accent
         ButtonStyle.Solid -> CeliumColors.SurfaceRaised
-        ButtonStyle.Glass -> Color.White.copy(alpha = if (dark) 0.10f else 0.45f)
+        ButtonStyle.Glass -> if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
         ButtonStyle.Ghost -> Color.Transparent
     }
     val fg = when {
@@ -73,7 +73,7 @@ fun ActionButton(
             .shadow(if (enabled && !dark && style == ButtonStyle.Solid) 4.dp else 0.dp, shape, ambientColor = Color(0x1A000000), spotColor = Color(0x1A000000))
             .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = bg.alpha * 0.5f))
-            .then(if (style == ButtonStyle.Ghost) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = if (dark) 0.08f else 0.7f), shape))
+            .then(if (style == ButtonStyle.Ghost) Modifier else Modifier.border(1.dp, if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f), shape))
             .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .height(ButtonHeight)
             .padding(horizontal = if (text.isEmpty()) Space.s + Space.xs else Space.m + Space.xs),

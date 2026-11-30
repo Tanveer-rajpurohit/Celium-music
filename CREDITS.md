@@ -27,6 +27,10 @@ Files adapted from these projects keep their original copyright header and say w
 | --- | --- |
 | [Space Grotesk](https://github.com/floriankarsten/space-grotesk) | SIL Open Font License 1.1 |
 | [Inter](https://github.com/rsms/inter) | SIL Open Font License 1.1 |
+| [Jersey 10](https://github.com/scfried/soft-type-jersey) (pixel headings) | SIL Open Font License 1.1 (`docs/licenses/Jersey10-OFL.txt`) |
+
+## Artwork
+- Pixel sprites (planets, cassette, rocket, sparkle) and the onboarding / genre photo set: supplied by the project owner for this app.
 
 ## Data services
 - YouTube Music: music catalogue and audio, accessed as a guest. Not affiliated with or endorsed by Google.

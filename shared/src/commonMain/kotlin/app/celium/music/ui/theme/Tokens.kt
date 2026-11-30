@@ -14,7 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.celium.music.resources.Res
-import app.celium.music.resources.doto
+import app.celium.music.resources.jersey10
 import app.celium.music.resources.inter_bold
 import app.celium.music.resources.inter_medium
 import app.celium.music.resources.inter_regular
@@ -45,22 +45,26 @@ data class Palette(
     /** Tint laid over liquid glass so text on it stays readable. */
     val glassTint: Color,
     val isDark: Boolean,
+    /** Hairline borders on outlined chips, cards and buttons. */
+    val outline: Color = Color(0xFF2E2E33),
 )
 
-/** Deep blue-teal night (reference: dark glass screens). */
+/** Near-black with grain and a lime accent (reference: Sona / Universe dark screens). */
 val DarkPalette = Palette(
-    background = Color(0xFF0B1622), surface = Color(0xFF132230), surfaceRaised = Color(0xFF1B2D3E),
-    textPrimary = Color(0xFFF2F5F7), textSecondary = Color(0xFF93A4AF), accent = Color(0xFF5FB3CF), onAccent = Color(0xFF0B1622),
+    background = Color(0xFF0A0A0B), surface = Color(0xFF141416), surfaceRaised = Color(0xFF1C1C1F),
+    textPrimary = Color(0xFFF4F4F5), textSecondary = Color(0xFF8E8E96), accent = Color(0xFFD8F25B), onAccent = Color(0xFF0A0A0B),
     success = Color(0xFF5FD38D), warning = Color(0xFFF5C451), error = Color(0xFFFF6B6B),
-    placeholder = Color(0xFF1E2E38), scrim = Color(0xCC071016), glassTint = Color(0x661C2F3B), isDark = true,
+    placeholder = Color(0xFF222226), scrim = Color(0xCC000000), glassTint = Color(0x8C18181B), isDark = true,
+    outline = Color(0xFF2E2E33),
 )
 
-/** Soft studio grey with white pills (reference: light product screens). */
+/** Light variant of the same system (off-white, ink text, lime accent). */
 val LightPalette = Palette(
-    background = Color(0xFFECEEF1), surface = Color(0xFFF6F7F9), surfaceRaised = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF15181C), textSecondary = Color(0xFF7A808A), accent = Color(0xFF2C7A96), onAccent = Color.White,
+    background = Color(0xFFF2F2F0), surface = Color(0xFFFFFFFF), surfaceRaised = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF111113), textSecondary = Color(0xFF6E6E76), accent = Color(0xFFC6E33E), onAccent = Color(0xFF111113),
     success = Color(0xFF2E9E57), warning = Color(0xFF9A6B00), error = Color(0xFFD13A3A),
-    placeholder = Color(0xFFDCDDE1), scrim = Color(0x80202226), glassTint = Color(0x8CFFFFFF), isDark = false,
+    placeholder = Color(0xFFE2E2DF), scrim = Color(0x80202226), glassTint = Color(0xB3FFFFFF), isDark = false,
+    outline = Color(0xFFD9D9D5),
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
@@ -80,7 +84,7 @@ enum class ThemeMode(val label: String) { System("Follow system"), Light("Light"
 
 /** Accent colours offered in Settings > Appearance. */
 enum class AccentChoice(val label: String, val argb: Long) {
-    Ocean("Ocean", 0xFF2C7A96), Teal("Sea glass", 0xFF4E9C86), Indigo("Indigo", 0xFF5A63D6), Magenta("Magenta", 0xFFD94FA8), Sunset("Sunset", 0xFFE8703A), Ink("Ink", 0xFF15181C),
+    Lime("Lime", 0xFFD8F25B), Ocean("Ocean", 0xFF2C7A96), Teal("Sea glass", 0xFF4E9C86), Indigo("Indigo", 0xFF5A63D6), Magenta("Magenta", 0xFFD94FA8), Sunset("Sunset", 0xFFE8703A), Ink("Ink", 0xFF15181C),
 }
 
 enum class GlassLevel(val label: String) { Off("Off (solid)"), Subtle("Subtle"), Full("Full liquid glass") }
@@ -90,14 +94,15 @@ enum class FontChoice(val label: String) { Grotesk("Space Grotesk"), Inter("Inte
 /** Everything the user can customise about the look (Settings > Appearance). */
 @Immutable
 data class Appearance(
-    val theme: ThemeMode = ThemeMode.System,
-    val accent: AccentChoice = AccentChoice.Ocean,
+    val theme: ThemeMode = ThemeMode.Dark,
+    val accent: AccentChoice = AccentChoice.Lime,
     /** Accent follows the playing song's album art. */
     val dynamicAccent: Boolean = false,
     val glass: GlassLevel = GlassLevel.Full,
     val playerBackground: PlayerBackground = PlayerBackground.Glow,
     val font: FontChoice = FontChoice.Grotesk,
-    val dotLogo: Boolean = true,
+    /** Grain texture over the background (reference look). */
+    val grain: Boolean = true,
     val reduceMotion: Boolean = false,
     val swipeActions: Boolean = true,
     /** Lyrics text scale, 0.8–1.6. */
@@ -133,7 +138,7 @@ fun CeliumTheme(
     val fonts = Fonts(
         display = when (appearance.font) { FontChoice.Grotesk -> grotesk; FontChoice.Inter -> inter; FontChoice.System -> FontFamily.Default },
         body = if (appearance.font == FontChoice.System) FontFamily.Default else inter,
-        dots = FontFamily(Font(Res.font.doto, FontWeight.Normal), Font(Res.font.doto, FontWeight.Bold)),
+        dots = FontFamily(Font(Res.font.jersey10, FontWeight.Normal), Font(Res.font.jersey10, FontWeight.Bold)),
     )
     val base = when { !dark -> LightPalette; appearance.theme == ThemeMode.Black -> BlackPalette; else -> DarkPalette }
     // Ink is near-black: in dark themes use white so it stays visible.
@@ -170,6 +175,7 @@ object CeliumColors {
     val Error @Composable get() = LocalPalette.current.error
     val Placeholder @Composable get() = LocalPalette.current.placeholder
     val Scrim @Composable get() = LocalPalette.current.scrim
+    val Outline @Composable get() = LocalPalette.current.outline
     val GlassTint @Composable get() = LocalPalette.current.glassTint
 }
 
@@ -216,8 +222,12 @@ object CeliumType {
     val Headline @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = LocalFonts.current.body)
     val Body @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 15.sp, fontFamily = LocalFonts.current.body)
     val Caption @Composable get() = TextStyle(color = CeliumColors.TextSecondary, fontSize = 12.sp, fontFamily = LocalFonts.current.body)
-    /** Dot-matrix numbers (counts, ranks, times). */
-    val Dots @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 28.sp, fontFamily = LocalFonts.current.dots, fontWeight = FontWeight.Bold)
+    /** Pixel display font (Jersey 10) for screen titles and big numbers ("LIBRARY", "UP NEXT"). */
+    val Pixel @Composable get() = TextStyle(color = CeliumColors.Accent, fontSize = 48.sp, lineHeight = 44.sp, fontFamily = LocalFonts.current.dots, letterSpacing = 1.sp)
+    /** Pixel section header ("Quick picks", "SAVED ALBUMS"). */
+    val PixelSection @Composable get() = TextStyle(color = CeliumColors.TextPrimary, fontSize = 30.sp, lineHeight = 30.sp, fontFamily = LocalFonts.current.dots, letterSpacing = 0.5.sp)
+    /** Spaced small caps ("NOW PLAYING", "FEATURE MIX"). */
+    val Kicker @Composable get() = TextStyle(color = CeliumColors.TextSecondary, fontSize = 11.sp, fontFamily = LocalFonts.current.body, fontWeight = FontWeight.Medium, letterSpacing = 3.sp)
     /** Times and counters: tabular figures so digits don't jump. */
     val Mono @Composable get() = TextStyle(color = CeliumColors.TextSecondary, fontSize = 12.sp, fontFamily = LocalFonts.current.body, fontFeatureSettings = "tnum", textAlign = TextAlign.Start)
 }

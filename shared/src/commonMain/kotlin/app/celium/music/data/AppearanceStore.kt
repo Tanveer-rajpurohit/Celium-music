@@ -26,7 +26,7 @@ class AppearanceStore(private val settings: SettingsStore, private val scope: Co
             glass = pick(settings.get(K_GLASS), GlassLevel.entries.toTypedArray(), d.glass),
             playerBackground = pick(settings.get(K_PLAYER_BG), PlayerBackground.entries.toTypedArray(), d.playerBackground),
             font = pick(settings.get(K_FONT), FontChoice.entries.toTypedArray(), d.font),
-            dotLogo = settings.get(K_DOT)?.toBooleanStrictOrNull() ?: d.dotLogo,
+            grain = settings.get(K_DOT)?.toBooleanStrictOrNull() ?: d.grain,
             reduceMotion = settings.get(K_MOTION)?.toBooleanStrictOrNull() ?: d.reduceMotion,
             swipeActions = settings.get(K_SWIPE)?.toBooleanStrictOrNull() ?: d.swipeActions,
             lyricsScale = settings.get(K_LYRICS)?.toFloatOrNull()?.coerceIn(0.8f, 1.6f) ?: d.lyricsScale,
@@ -40,7 +40,7 @@ class AppearanceStore(private val settings: SettingsStore, private val scope: Co
         scope.launch {
             settings.put(K_THEME, a.theme.name); settings.put(K_ACCENT, a.accent.name); settings.put(K_DYNAMIC, a.dynamicAccent.toString())
             settings.put(K_GLASS, a.glass.name); settings.put(K_PLAYER_BG, a.playerBackground.name); settings.put(K_FONT, a.font.name)
-            settings.put(K_DOT, a.dotLogo.toString()); settings.put(K_MOTION, a.reduceMotion.toString()); settings.put(K_SWIPE, a.swipeActions.toString())
+            settings.put(K_DOT, a.grain.toString()); settings.put(K_MOTION, a.reduceMotion.toString()); settings.put(K_SWIPE, a.swipeActions.toString())
             settings.put(K_LYRICS, a.lyricsScale.toString()); settings.put(K_BREATHE, a.breathingArt.toString())
         }
     }
@@ -48,7 +48,7 @@ class AppearanceStore(private val settings: SettingsStore, private val scope: Co
     private companion object {
         const val K_THEME = "ui_theme"; const val K_ACCENT = "ui_accent"; const val K_DYNAMIC = "ui_dynamic_accent"
         const val K_GLASS = "ui_glass"; const val K_PLAYER_BG = "ui_player_bg"; const val K_FONT = "ui_font"
-        const val K_DOT = "ui_dot_logo"; const val K_MOTION = "ui_reduce_motion"; const val K_SWIPE = "ui_swipe"
+        const val K_DOT = "ui_grain"; const val K_MOTION = "ui_reduce_motion"; const val K_SWIPE = "ui_swipe"
         const val K_LYRICS = "ui_lyrics_scale"; const val K_BREATHE = "ui_breathing_art"
     }
 }

@@ -118,5 +118,5 @@ private fun StatCard(label: String, value: String, glow: Glow, modifier: Modifie
     verticalArrangement = Arrangement.SpaceBetween,
 ) {
     BasicText(label, style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.85f)))
-    BasicText(value, style = CeliumType.Dots.copy(color = Color.White, fontSize = 30.sp), maxLines = 1)
+    BasicText(value, style = CeliumType.Pixel.copy(color = Color.White, fontSize = 38.sp), maxLines = 1)
 }

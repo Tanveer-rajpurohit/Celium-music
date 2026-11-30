@@ -3,8 +3,17 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Current build: **0.8.0** (versionCode 8). Phone checklist: `docs/TESTING-0.8.0.md`.
+- Current build: **0.9.0** (versionCode 9), app name **Sona**. Phone checklist: `docs/TESTING-0.9.0.md`.
 - Feature counts: see `features.json` (partial = verified on desktop/unit tests, phone pending).
+
+---
+
+## 2026-11-30: Session 3 (continued: APK 0.9.0, Sona redesign)
+**User asked for:** imports past 100 songs, artist page from the player, less lag on first open, a feed that really refreshes, whole-playlist shuffle and an instant station shuffle that keeps original suggestions (A B A C), and a full redesign: Sona style for onboarding only, everything else like the Universe / Mira references, pixel sprites, no dot font, only song art in the player.
+
+**Done**
+- Fixes: playlist continuations (`browseAll`), shuffle the whole list, instant interleaved station shuffle, always-fresh Home + live Recently played, colour sampling off the UI thread, refresh on resume. Tests: ContinuationTest, updated PlayQueue/Playback tests.
+- Redesign: app named Sona; dark lime palette, grain, Jersey 10 pixel titles (Doto removed); glass cards, lime pills, floating glass tab bar; Welcome/Language/Artist onboarding (Sona style, moodboard collage, B&W artist grid); Home with pixel orbit hero, glass mix cards, track rows with ♡, sprite moods; new player (song art only, cover tint, tappable artist); Search, Library, list pages, Queue, Settings restyled.
 
 ---
 

@@ -35,6 +35,7 @@ import app.celium.music.ui.components.ButtonStyle
 import app.celium.music.ui.components.Icon
 import app.celium.music.ui.components.SheetAction
 import app.celium.music.ui.components.TopBar
+import app.celium.music.ui.components.glassCard
 import app.celium.music.ui.home.SongRow
 import app.celium.music.ui.home.displayTitle
 import app.celium.music.ui.theme.CeliumColors
@@ -61,7 +62,8 @@ fun QueueScreen(
     val np by playback.nowPlaying.collectAsStateWithLifecycle()
     val queue = np?.queue
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-        item { TopBar(onBack, "Queue") }
+        item { TopBar(onBack) }
+        item { app.celium.music.ui.components.ScreenTitle("Up next", Modifier.padding(horizontal = Space.m)) }
         if (queue == null || queue.isEmpty) {
             item { BasicText("Nothing in your queue yet. Play a song to start.", Modifier.padding(Space.m), style = CeliumType.Body.copy(color = CeliumColors.TextSecondary)) }
             return@LazyColumn
@@ -69,11 +71,11 @@ fun QueueScreen(
         queue.current?.let { cur ->
             item {
                 Column(
-                    Modifier.padding(Space.m).fillMaxWidth().clip(RoundedCornerShape(Radius.l)).background(CeliumColors.SurfaceRaised).padding(Space.m),
+                    Modifier.padding(Space.m).fillMaxWidth().then(Modifier.glassCard()).padding(Space.m),
                     verticalArrangement = Arrangement.spacedBy(Space.m),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Artwork(cur.song.thumbnailUrl, Modifier.size(64.dp), RoundedCornerShape(Radius.m), sizePx = 200)
+                        app.celium.music.ui.components.GradedArt(cur.song.thumbnailUrl, Modifier.size(64.dp), RoundedCornerShape(Radius.m), sizePx = 200)
                         Column(Modifier.padding(start = Space.m).weight(1f)) {
                             BasicText("NOW PLAYING", style = CeliumType.Caption)
                             BasicText(displayTitle(cur.song), style = CeliumType.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)

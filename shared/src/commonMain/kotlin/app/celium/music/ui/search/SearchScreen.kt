@@ -30,6 +30,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import app.celium.music.resources.Res
+import app.celium.music.resources.art_rain
+import app.celium.music.resources.art_field
+import app.celium.music.resources.art_red
+import app.celium.music.resources.art_vinyl
+import app.celium.music.resources.art_wave
+import app.celium.music.resources.art_synth
+import app.celium.music.resources.art_dance
+import app.celium.music.resources.art_marigold
+import app.celium.music.resources.art_train
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +70,10 @@ import app.celium.music.ui.components.Icon
 import app.celium.music.ui.components.LineIcon
 import app.celium.music.ui.components.RingPlayButton
 import app.celium.music.ui.components.RowIconButton
-import app.celium.music.ui.components.meshGlow
+import app.celium.music.ui.components.glassCard
+import app.celium.music.ui.components.grain
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.unit.sp
 import app.celium.music.ui.home.ErrorRow
 import app.celium.music.ui.home.SongRow
 import app.celium.music.ui.home.displayTitle
@@ -166,34 +180,40 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (state.query.isEmpty()) focus.requestFocus() }
     val open: (MusicItem) -> Unit = { vm.onEvent(SearchEvent.Opened); onItem(it) }
+    var kind by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("All") }
     val all = state.shelves.flatMap { it.items }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        item("title") { BasicText("Search", Modifier.padding(horizontal = Space.m).semantics { heading() }, style = CeliumType.Display) }
+        item("title") { app.celium.music.ui.components.ScreenTitle("Search", Modifier.padding(horizontal = Space.m)) }
         item("field") { SearchField(state.query, focus, onChange = { vm.onEvent(SearchEvent.QueryChanged(it)) }, onSubmit = { vm.onEvent(SearchEvent.Submit) }) }
         if (state.suggestions.isNotEmpty() && state.query.isNotBlank()) item("suggest") {
             LazyRow(contentPadding = PaddingValues(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                items(state.suggestions, key = { it }) { s -> ActionButton(s, icon = Icon.Search, style = ButtonStyle.Glass) { vm.onEvent(SearchEvent.Pick(s)) } }
+                items(state.suggestions, key = { it }) { s -> app.celium.music.ui.components.Chip(s, false) { vm.onEvent(SearchEvent.Pick(s)) } }
             }
         }
         if (state.query.isBlank()) {
             if (state.recent.isNotEmpty()) {
                 item("recent_h") {
-                    Row(Modifier.fillMaxWidth().padding(start = Space.m, end = Space.s, top = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText("Recent", Modifier.weight(1f).semantics { heading() }, style = CeliumType.Title)
-                        ActionButton("Clear", style = ButtonStyle.Ghost) { vm.onEvent(SearchEvent.ClearRecent) }
+                    Row(Modifier.fillMaxWidth().padding(start = Space.m, end = Space.m, top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText("Recent searches", Modifier.weight(1f).semantics { heading() }, style = CeliumType.Headline.copy(fontSize = 20.sp))
+                        BasicText("Clear all", Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) { vm.onEvent(SearchEvent.ClearRecent) }.padding(Space.xs), style = CeliumType.Caption.copy(color = CeliumColors.Accent))
                     }
                 }
-                item("recent") {
-                    FlowRow(Modifier.padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                        state.recent.forEach { r -> ActionButton(r, icon = Icon.Timer, style = ButtonStyle.Solid) { vm.onEvent(SearchEvent.Pick(r)) } }
+                items(state.recent.take(6), key = { "r:$it" }) { r ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) { vm.onEvent(SearchEvent.Pick(r)) }.padding(horizontal = Space.m, vertical = Space.s + 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LineIcon(Icon.Timer, size = 20.dp, color = CeliumColors.TextSecondary)
+                        BasicText(r, Modifier.padding(start = Space.m).weight(1f), style = CeliumType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        RowIconButton(Icon.Close, "Remove $r from recent searches", { vm.onEvent(SearchEvent.RemoveRecent(r)) })
                     }
                 }
             }
             if (browseTiles.isNotEmpty()) {
-                item("browse_h") { BasicText("Browse", Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Title) }
-                items(browseTiles.chunked(2)) { pair ->
+                item("browse_h") { BasicText("Browse genres", Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Headline.copy(fontSize = 20.sp)) }
+                items(browseTiles.withIndex().toList().chunked(2)) { pair ->
                     Row(Modifier.padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        pair.forEach { m -> BrowseTile(m, Modifier.weight(1f)) { onItem(m) } }
+                        pair.forEach { (i, m) -> BrowseTile(m, i, Modifier.weight(1f)) { onItem(m) } }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
@@ -209,29 +229,41 @@ fun SearchScreen(
         if (submitted != null && !state.loading && state.error == null && all.isEmpty()) item {
             BasicText("No results for \"$submitted\". Check the spelling or try fewer words.", Modifier.padding(Space.m), style = CeliumType.Body)
         }
-        all.firstOrNull()?.let { top -> item("top") { TopResult(top, open) } }
-        val songs = all.drop(1).filterIsInstance<MusicItem.Song>().distinctBy { it.videoId }
-        val artists = all.drop(1).filterIsInstance<MusicItem.Artist>().distinctBy { it.key }
-        val albums = all.drop(1).filter { it is MusicItem.Album || it is MusicItem.Playlist }.distinctBy { it.key }
-        if (songs.isNotEmpty()) {
-            item("songs_h") { Header("Songs") }
-            items(songs.take(8), key = { "s" + it.key }) { s -> Row(Modifier.padding(horizontal = Space.m)) { SongRow(s, open, onLongPress = onLongPress) } }
+        if (all.isNotEmpty()) item("kinds") {
+            Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                listOf("All", "Songs", "Artists", "Albums").forEach { k -> app.celium.music.ui.components.Chip(k, kind == k) { kind = k } }
+            }
         }
-        if (artists.isNotEmpty()) item("artists") { Rail("Artists", artists, open, circle = true) }
-        if (albums.isNotEmpty()) item("albums") { Rail("Albums & playlists", albums, open) }
+        val songs = all.filterIsInstance<MusicItem.Song>().distinctBy { it.videoId }
+        val artists = all.filterIsInstance<MusicItem.Artist>().distinctBy { it.key }
+        val albums = all.filter { it is MusicItem.Album || it is MusicItem.Playlist }.distinctBy { it.key }
+        when (kind) {
+            "Songs" -> items(songs, key = { "s" + it.key }) { s -> Row(Modifier.padding(horizontal = Space.m)) { SongRow(s, open, onLongPress = onLongPress) } }
+            "Artists" -> items(artists, key = { "a" + it.key }) { a -> Row(Modifier.padding(horizontal = Space.m)) { SongRow(a, open) } }
+            "Albums" -> items(albums, key = { "l" + it.key }) { a -> Row(Modifier.padding(horizontal = Space.m)) { SongRow(a, open) } }
+            else -> {
+                all.firstOrNull()?.let { top -> item("top") { TopResult(top, open) } }
+                val rest = songs.filter { it.key != all.firstOrNull()?.key }
+                if (rest.isNotEmpty()) {
+                    item("songs_h") { Header("Songs") }
+                    items(rest.take(8), key = { "s" + it.key }) { s -> Row(Modifier.padding(horizontal = Space.m)) { SongRow(s, open, onLongPress = onLongPress) } }
+                }
+                if (artists.isNotEmpty()) item("artists") { Rail("Artists", artists, open, circle = true) }
+                if (albums.isNotEmpty()) item("albums") { Rail("Albums & playlists", albums, open) }
+            }
+        }
     }
 }
 
 @Composable
-private fun Header(text: String) = BasicText(text, Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Title)
+private fun Header(text: String) = BasicText(text, Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Headline.copy(fontSize = 20.sp))
 
 /** Search field: magnifier, text, and a clear button once something is typed. */
 @Composable
 private fun SearchField(query: String, focus: FocusRequester, onChange: (String) -> Unit, onSubmit: () -> Unit) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.padding(horizontal = Space.m).fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(CeliumColors.SurfaceRaised)
-            .border(1.dp, Color.White.copy(alpha = 0.5f), shape).padding(start = Space.m, end = Space.xs),
+        Modifier.padding(horizontal = Space.m).fillMaxWidth().heightIn(min = 52.dp).then(Modifier.glassCard(shape)).padding(start = Space.m, end = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LineIcon(Icon.Search, size = 20.dp, color = CeliumColors.TextSecondary)
@@ -258,7 +290,7 @@ private fun TopResult(item: MusicItem, onItem: (MusicItem) -> Unit) = Column(ver
     Header("Top result")
     val shape = RoundedCornerShape(Radius.l)
     Row(
-        Modifier.padding(horizontal = Space.m).fillMaxWidth().clip(shape).background(CeliumColors.SurfaceRaised)
+        Modifier.padding(horizontal = Space.m).fillMaxWidth().glassCard(shape)
             .clickable(role = Role.Button) { onItem(item) }.padding(Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -267,7 +299,7 @@ private fun TopResult(item: MusicItem, onItem: (MusicItem) -> Unit) = Column(ver
             BasicText(displayTitle(item), style = CeliumType.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             BasicText(kindLabel(item) + subtitleOf(item).let { if (it.isBlank()) "" else " · $it" }, style = CeliumType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (item is MusicItem.Song) RingPlayButton(false, onClick = { onItem(item) }, size = 48.dp)
+        if (item is MusicItem.Song) app.celium.music.ui.components.LimePlay({ onItem(item) }, size = 48.dp)
     }
 }
 
@@ -297,11 +329,22 @@ private fun Rail(title: String, items: List<MusicItem>, onItem: (MusicItem) -> U
     }
 }
 
+/** Genre tile on the moodboard art, darkened at the bottom for the label. */
 @Composable
-private fun BrowseTile(mood: MusicItem, modifier: Modifier, onClick: () -> Unit) {
-    Box(
-        modifier.height(96.dp).clip(RoundedCornerShape(Radius.m)).then(Modifier.meshGlow(app.celium.music.ui.components.glowForSeed(mood.title)))
-            .clickable(role = Role.Button, onClick = onClick).padding(Space.m),
-        contentAlignment = Alignment.BottomStart,
-    ) { BasicText(mood.title, style = CeliumType.Headline.copy(color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+private fun BrowseTile(mood: MusicItem, index: Int, modifier: Modifier, onClick: () -> Unit) {
+    val art = GENRE_ART[index % GENRE_ART.size]
+    Box(modifier.height(96.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick)) {
+        androidx.compose.foundation.Image(
+            org.jetbrains.compose.resources.painterResource(art), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            colorFilter = app.celium.music.ui.components.ArtGrade, modifier = Modifier.matchParentSize().grain(),
+        )
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent))))
+        BasicText(mood.title, Modifier.align(Alignment.CenterStart).padding(Space.m), style = CeliumType.Headline.copy(color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
+
+private val GENRE_ART = listOf(
+    Res.drawable.art_rain, Res.drawable.art_field, Res.drawable.art_red,
+    Res.drawable.art_vinyl, Res.drawable.art_wave, Res.drawable.art_synth,
+    Res.drawable.art_dance, Res.drawable.art_marigold, Res.drawable.art_train,
+)

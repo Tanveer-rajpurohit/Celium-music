@@ -16,7 +16,7 @@ android {
         applicationId = "app.celium.music"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 8
+        versionCode = 9
         versionName = providers.gradleProperty("VERSION").get()
     }
 

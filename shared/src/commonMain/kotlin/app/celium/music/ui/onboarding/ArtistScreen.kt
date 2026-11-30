@@ -60,7 +60,8 @@ import app.celium.music.ui.components.ButtonStyle
 import app.celium.music.ui.components.Icon
 import app.celium.music.ui.components.LineIcon
 import app.celium.music.ui.components.RowIconButton
-import app.celium.music.ui.components.bloomColors
+import app.celium.music.ui.components.OnboardingTitle
+import app.celium.music.ui.components.sonaBackground
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
 import app.celium.music.ui.theme.Space
@@ -140,19 +141,19 @@ fun ArtistScreen(
         query = ""
     }
 
-    Box(Modifier.fillMaxSize().background(CeliumColors.Background).safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().sonaBackground().safeDrawingPadding()) {
         LazyVerticalGrid(
-            GridCells.Adaptive(104.dp),
+            GridCells.Adaptive(100.dp),
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Space.l, end = Space.l, top = Space.l, bottom = 120.dp),
             horizontalArrangement = Arrangement.spacedBy(Space.m),
             verticalArrangement = Arrangement.spacedBy(Space.l),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    BasicText("Step 2 of 2", style = CeliumType.Caption)
-                    BasicText("Who do you love?", Modifier.semantics { heading() }, style = CeliumType.Display)
-                    BasicText("Tap a few artists. Similar artists appear as you pick.", style = CeliumType.Body.copy(color = CeliumColors.TextSecondary))
+                Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                    OnbHeader(2, onSkip = onSkip)
+                    OnboardingTitle("Pick your artists", size = 48)
+                    BasicText("Select a few artists you love. We'll use them to build a music feed just for you.", style = CeliumType.Body.copy(color = CeliumColors.TextPrimary.copy(alpha = 0.85f)))
                     SearchBox(query) { query = it }
                     searchError?.let { BasicText(it, style = CeliumType.Caption) }
                 }
@@ -165,26 +166,16 @@ fun ArtistScreen(
             }
             items(cards, key = { "c:" + it.name }) { card -> Bubble(card, card.name in picked) { toggle(card) } }
         }
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp)
-                .background(Brush.verticalGradient(listOf(CeliumColors.Background.copy(alpha = 0f), CeliumColors.Background))),
-        )
-        Row(
-            Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth().padding(Space.l),
-            horizontalArrangement = Arrangement.spacedBy(Space.m),
-        ) {
-            ActionButton("Skip", style = ButtonStyle.Glass, onClick = onSkip)
-            ActionButton(if (picked.isEmpty()) "Pick a few artists" else "Done · ${picked.size}", Modifier.weight(1f), enabled = picked.isNotEmpty(), primary = true) { onDone(picked.toList()) }
-        }
+        BottomCta(if (picked.isEmpty()) "Pick a few artists" else "Build my feed · ${picked.size}", enabled = picked.isNotEmpty()) { onDone(picked.toList()) }
     }
 }
 
 @Composable
 private fun SearchBox(query: String, onChange: (String) -> Unit) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.padding(top = Space.s).fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(CeliumColors.SurfaceRaised)
-            .border(1.dp, Color.White.copy(alpha = 0.5f), shape).padding(start = Space.m, end = Space.xs),
+        Modifier.padding(top = Space.s).fillMaxWidth().heightIn(min = 52.dp).clip(shape).background(CeliumColors.Surface)
+            .border(1.dp, CeliumColors.Outline, shape).padding(start = Space.m, end = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LineIcon(Icon.Search, size = 20.dp, color = CeliumColors.TextSecondary)
@@ -197,26 +188,27 @@ private fun SearchBox(query: String, onChange: (String) -> Unit) {
     }
 }
 
-/** Round artist photo with name; picked ones get a lime ring and check, with a springy pop. */
+/** Square black-and-white artist photo with name; picked ones get a lime border and check (reference: Sona). */
 @Composable
 private fun Bubble(card: ArtistCard, on: Boolean, onClick: () -> Unit) {
-    val scale by animateFloatAsState(if (on) 1.06f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f))
+    val scale by animateFloatAsState(if (on) 1.03f else 1f, spring(dampingRatio = 0.5f, stiffness = 500f))
+    val shape = RoundedCornerShape(16.dp)
     Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Checkbox, onClick = onClick)
+        Modifier.clip(shape).clickable(role = Role.Checkbox, onClick = onClick)
             .semantics(mergeDescendants = true) { selected = on; contentDescription = card.name },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }) {
-            val ring = if (on) Modifier.border(3.dp, CeliumColors.Accent, CircleShape).padding(5.dp) else Modifier
+            val ring = if (on) Modifier.border(2.5.dp, CeliumColors.Accent, shape) else Modifier
             when {
-                card.image != null -> Artwork(card.image, Modifier.matchParentSize().then(ring), CircleShape, sizePx = 300)
-                card.resolved -> Box(Modifier.matchParentSize().then(ring).clip(CircleShape).background(Brush.linearGradient(bloomColors(card.name))), contentAlignment = Alignment.Center) {
-                    BasicText(card.name.take(1), style = CeliumType.Title.copy(color = Color.White))
+                card.image != null -> app.celium.music.ui.components.GradedArt(card.image, Modifier.matchParentSize().then(ring), shape, sizePx = 300, filter = app.celium.music.ui.components.Grayscale)
+                card.resolved -> Box(Modifier.matchParentSize().then(ring).clip(shape).background(CeliumColors.Surface), contentAlignment = Alignment.Center) {
+                    BasicText(card.name.take(1), style = CeliumType.Title)
                 }
-                else -> Box(Modifier.matchParentSize().clip(CircleShape).background(CeliumColors.Placeholder))
+                else -> Box(Modifier.matchParentSize().clip(shape).background(CeliumColors.Placeholder))
             }
-            if (on) Box(Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape).background(CeliumColors.Accent), contentAlignment = Alignment.Center) {
-                LineIcon(Icon.Check, size = 16.dp, color = CeliumColors.OnAccent)
+            if (on) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).clip(CircleShape).background(CeliumColors.Accent), contentAlignment = Alignment.Center) {
+                LineIcon(Icon.Check, size = 15.dp, color = CeliumColors.OnAccent)
             }
         }
         BasicText(card.name, Modifier.padding(top = Space.s), style = CeliumType.Caption.copy(color = CeliumColors.TextPrimary, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)

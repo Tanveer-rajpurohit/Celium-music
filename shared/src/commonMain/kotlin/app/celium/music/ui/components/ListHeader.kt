@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.celium.music.ui.color.rememberArtColors
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
@@ -34,9 +35,9 @@ fun TopBar(onBack: () -> Unit, title: String? = null, onMore: (() -> Unit)? = nu
     Modifier.fillMaxWidth().padding(horizontal = Space.m),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    GlassCircleButton(Icon.Back, "Back", onBack)
+    GlassIcon(Icon.Back, "Back", onBack)
     BasicText(title.orEmpty(), Modifier.weight(1f).padding(horizontal = Space.m), style = CeliumType.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    if (onMore != null) GlassCircleButton(Icon.More, "More options", onMore) else Spacer(Modifier.size(48.dp))
+    if (onMore != null) GlassIcon(Icon.More, "More options", onMore) else Spacer(Modifier.size(44.dp))
 }
 
 /**
@@ -53,16 +54,16 @@ fun ListHeader(
     coverSize: Dp = 232.dp,
 ) = Column(Modifier.fillMaxWidth().padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)) {
     val glow = rememberArtColors(covers.firstOrNull())?.primary ?: CeliumColors.Placeholder
-    val shape = RoundedCornerShape(Radius.l)
+    val shape = RoundedCornerShape(24.dp)
     Box(Modifier.size(coverSize).shadow(24.dp, shape, ambientColor = glow, spotColor = glow).clip(shape)) {
         if (covers.size >= 4) Column {
-            covers.take(4).chunked(2).forEach { row -> Row { row.forEach { Artwork(it, Modifier.size(coverSize / 2), RoundedCornerShape(0.dp), sizePx = 300) } } }
-        } else Artwork(covers.firstOrNull(), Modifier.size(coverSize), RoundedCornerShape(0.dp), sizePx = 600)
+            covers.take(4).chunked(2).forEach { row -> Row { row.forEach { GradedArt(it, Modifier.size(coverSize / 2), RoundedCornerShape(0.dp), sizePx = 300) } } }
+        } else GradedArt(covers.firstOrNull(), Modifier.size(coverSize), RoundedCornerShape(0.dp), sizePx = 600)
     }
-    BasicText(title, Modifier.padding(top = Space.s).semantics { heading() }, style = CeliumType.Title.copy(textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    BasicText(title, Modifier.padding(top = Space.s).semantics { heading() }, style = CeliumType.Pixel.copy(color = CeliumColors.TextPrimary, fontSize = 38.sp, lineHeight = 36.sp, textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
     subtitle?.takeIf { it.isNotBlank() }?.let { BasicText(it, style = CeliumType.Caption.copy(textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis) }
     if (onPlay != null || onShuffle != null) Row(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         onPlay?.let { ActionButton("Play", Modifier.weight(1f), icon = Icon.Play, primary = true, onClick = it) }
-        onShuffle?.let { ActionButton("Shuffle", Modifier.weight(1f), icon = Icon.Shuffle, onClick = it) }
+        onShuffle?.let { ActionButton("Shuffle", Modifier.weight(1f), icon = Icon.Shuffle, style = ButtonStyle.Glass, onClick = it) }
     }
 }

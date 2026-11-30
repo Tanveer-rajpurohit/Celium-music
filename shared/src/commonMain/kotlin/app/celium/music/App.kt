@@ -59,6 +59,7 @@ import app.celium.music.ui.theme.Size
 import app.celium.music.ui.theme.Space
 import androidx.compose.runtime.CompositionLocalProvider
 import app.celium.music.ui.components.LocalBackdrop
+import app.celium.music.ui.components.sonaBackground
 import app.celium.music.ui.theme.CeliumTheme
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -78,6 +79,7 @@ private sealed interface Route {
     data object Library : Route
     data object Diagnostics : Route
     data object Queue : Route
+    data object Welcome : Route
     data object Languages : Route
     data object Artists : Route
     data object Player : Route
@@ -128,6 +130,8 @@ private fun AppContent(container: AppContainer) {
     }
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     var menu by remember { mutableStateOf<Menu?>(null) }
+    val likedSongs by library.liked.collectAsState(emptyList())
+    val likedIds = remember(likedSongs) { likedSongs.map { it.videoId }.toSet() }
     @Suppress("DEPRECATION") val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
     val swipePlayNext: (MusicItem) -> Unit = { item ->
@@ -154,14 +158,14 @@ private fun AppContent(container: AppContainer) {
     LaunchedEffect(Unit) {
         if (!container.settings.onboardingDone()) {
             startLangs = container.settings.languages(container.region)
-            stacks.getValue(Tab.Home).add(Route.Languages)
+            stacks.getValue(Tab.Home).add(Route.Welcome)
         }
     }
 
     val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val route = stack.last()
-    val fullScreen = route == Route.Player || route == Route.Lyrics || route == Route.Languages || route == Route.Artists
+    val fullScreen = route == Route.Player || route == Route.Lyrics || route == Route.Welcome || route == Route.Languages || route == Route.Artists
     val bottomPad = Size.tabBar + Space.m + (if (nowPlaying != null) Size.nowPlayingBar + Space.s else 0.dp)
     val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
 
@@ -187,7 +191,7 @@ private fun AppContent(container: AppContainer) {
     Box(Modifier.fillMaxSize().background(CeliumColors.Background)) {
         BackHandler(enabled = stack.size > 1 || tab != Tab.Home) { if (stack.size > 1) stack.removeLast() else tab = Tab.Home }
         // Screen content is the backdrop the floating glass controls refract.
-        Box(Modifier.fillMaxSize().background(CeliumColors.Background).layerBackdrop(backdrop).nestedScroll(scrollWatcher)) {
+        Box(Modifier.fillMaxSize().sonaBackground().layerBackdrop(backdrop).nestedScroll(scrollWatcher)) {
         // Screen changes: pushed pages slide in from the right, going back reverses, the player rises from the bottom.
         val reduceMotion = app.celium.music.ui.theme.LocalVisualPrefs.current.reduceMotion
         androidx.compose.animation.AnimatedContent(
@@ -196,6 +200,7 @@ private fun AppContent(container: AppContainer) {
             contentKey = { it.route },
         ) { nav -> val route = nav.route
         when (route) {
+            Route.Welcome -> app.celium.music.ui.onboarding.WelcomeScreen { stack.removeLast(); stack.add(Route.Languages) }
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
                     codes?.let { container.settings.setLanguages(it) }
@@ -234,6 +239,9 @@ private fun AppContent(container: AppContainer) {
                 onLongPress = longPress,
                 onPlayAll = { songs -> container.playback.playAll(songs, 0, app.celium.music.player.QueueOrigin.Album) },
                 onOpenList = { stack.add(Route.Songs(it)) },
+                onShuffleAll = shuffle,
+                likedIds = likedIds,
+                onToggleLike = { song -> uiScope.launch { library.setLiked(song, song.videoId !in likedIds) } },
                 isOnline = container.isOnline,
             )
             Route.Search -> {
@@ -298,6 +306,7 @@ private fun AppContent(container: AppContainer) {
             )
             Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) },
                 onAddToPlaylist = addToPlaylist, onMore = { menu = Menu.Song(it) },
+                onOpenArtist = { song -> song.artists.firstOrNull { it.id != null }?.let { a -> stack.add(Route.Browse(BrowseRef(a.id!!), a.name)) } },
                 lyrics = { song, pos -> app.celium.music.ui.player.LyricsCard(container.lyrics, song, pos, container.playback::seekTo, onFullScreen = { stack.add(Route.Lyrics) }) })
             Route.Lyrics -> app.celium.music.ui.player.LyricsScreen(container.lyrics, container.playback, onClose = { stack.removeLast() })
             Route.Queue -> {
@@ -331,10 +340,11 @@ private fun AppContent(container: AppContainer) {
         ) {
             toast?.let { tst -> ToastBar(tst, onUndo = { tst.undo?.invoke(); toast = null }, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) }
             nowPlaying?.let { np ->
+                val npLiked by library.isLiked(np.song.videoId).collectAsState(false)
                 NowPlayingBar(
-                    np,
+                    np, npLiked,
                     onOpen = { stack.add(Route.Player) },
-                    onPrevious = container.playback::previous,
+                    onToggleLike = { uiScope.launch { library.setLiked(np.song, !npLiked) } },
                     onTogglePause = container.playback::togglePause,
                     onNext = container.playback::next,
                 )

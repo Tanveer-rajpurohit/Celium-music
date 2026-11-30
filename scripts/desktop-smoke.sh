@@ -21,7 +21,7 @@ APP_PID=$!
 
 WID=""
 for _ in $(seq 1 "$WAIT"); do
-  WID=$(xdotool search --name "Celium Music" 2>/dev/null | head -1 || true)
+  WID=$(xdotool search --name "Sona" 2>/dev/null | head -1 || true)
   [[ -n "$WID" ]] && break
   sleep 1
 done

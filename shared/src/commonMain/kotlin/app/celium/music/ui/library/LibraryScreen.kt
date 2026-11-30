@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
+import app.celium.music.resources.px_cassette
+import app.celium.music.ui.components.glassCard
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,19 +69,14 @@ fun LibraryScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.s)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
-                BasicText("Library", Modifier.weight(1f).semantics { heading() }, style = CeliumType.Display)
-                app.celium.music.ui.components.GlassCircleButton(app.celium.music.ui.components.Icon.Settings, "Settings", onOpenSettings)
+                app.celium.music.ui.components.ScreenTitle("Library", Modifier.weight(1f))
+                app.celium.music.ui.components.GlassIcon(app.celium.music.ui.components.Icon.Settings, "Settings", onOpenSettings)
             }
         }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 LibraryTab.entries.forEach { t ->
-                    ActionButton(
-                        t.label,
-                        Modifier.semantics { selected = t == tab },
-                        icon = when (t) { LibraryTab.Playlists -> app.celium.music.ui.components.Icon.Queue; LibraryTab.Liked -> app.celium.music.ui.components.Icon.Heart; LibraryTab.History -> app.celium.music.ui.components.Icon.Timer },
-                        style = if (t == tab) app.celium.music.ui.components.ButtonStyle.Accent else app.celium.music.ui.components.ButtonStyle.Glass,
-                    ) { tab = t }
+                    app.celium.music.ui.components.Chip(t.label, t == tab) { tab = t }
                 }
             }
         }
@@ -90,7 +87,7 @@ fun LibraryScreen(
                     ActionButton("Import from link", icon = app.celium.music.ui.components.Icon.Share, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onImport)
                     ActionButton("Your stats", icon = app.celium.music.ui.components.Icon.Sparkle, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onOpenStats)
                 } }
-                if (playlists.isEmpty()) item { Empty("No playlists yet. Create one, or long-press any song and choose Add to playlist.") }
+                if (playlists.isEmpty()) item { Empty("No playlists yet. Create one, import one from a link, or tap ⋮ on any song and choose Add to playlist.") }
                 items(playlists, key = { it.id }) { pl ->
                     Row(
                         Modifier.padding(horizontal = Space.m).fillMaxWidth().clip(RoundedCornerShape(Radius.s)).clickable(role = Role.Button) { onOpenPlaylist(pl) }
@@ -98,10 +95,9 @@ fun LibraryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         androidx.compose.foundation.layout.Box(
-                            Modifier.size(Size.thumbSmall + Space.s).clip(RoundedCornerShape(Radius.s))
-                                .background(androidx.compose.ui.graphics.Brush.linearGradient(app.celium.music.ui.components.bloomColors(pl.title))),
+                            Modifier.size(56.dp).then(Modifier.glassCard(RoundedCornerShape(14.dp))),
                             contentAlignment = Alignment.Center,
-                        ) { app.celium.music.ui.components.LineIcon(app.celium.music.ui.components.Icon.Queue, size = 22.dp, color = androidx.compose.ui.graphics.Color.White) }
+                        ) { app.celium.music.ui.components.Sprite(app.celium.music.ui.home.SPRITES[(pl.id % app.celium.music.ui.home.SPRITES.size).toInt()], 32.dp) }
                         Column(Modifier.padding(start = Space.m).weight(1f)) {
                             BasicText(pl.title, style = CeliumType.Body)
                             BasicText("${pl.trackCount} ${if (pl.trackCount == 1L) "song" else "songs"}", style = CeliumType.Caption)
@@ -141,7 +137,10 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun Empty(text: String) = BasicText(text, Modifier.padding(Space.m), style = CeliumType.Body.copy(color = CeliumColors.TextSecondary))
+private fun Empty(text: String) = Column(Modifier.fillMaxWidth().padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.m)) {
+    app.celium.music.ui.components.Sprite(app.celium.music.resources.Res.drawable.px_cassette, 96.dp)
+    BasicText(text, style = CeliumType.Body.copy(color = CeliumColors.TextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
+}
 
 /** "Today", "Yesterday" or a date, from epoch millis (UTC days; fine for grouping). */
 private fun dayLabel(ms: Long): String {

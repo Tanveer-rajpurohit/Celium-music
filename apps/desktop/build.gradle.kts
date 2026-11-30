@@ -31,7 +31,7 @@ compose.desktop {
         mainClass = "app.celium.music.desktop.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
-            packageName = "Celium Music"
+            packageName = "Sona"
             packageVersion = providers.gradleProperty("VERSION").get()
             vendor = "Celium"
         }
