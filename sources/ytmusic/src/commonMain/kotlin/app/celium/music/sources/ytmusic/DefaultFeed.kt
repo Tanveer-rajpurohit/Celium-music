@@ -9,8 +9,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class FeedKind { Hero, QuickPicks, ForYou, OnRepeat, Rediscover, LanguageMix, NewReleases, TopSongs, CuratedPlaylists, Moods, Charts, TopArtists, MusicVideos }
+enum class FeedKind { Hero, QuickPicks, ForYou, OnRepeat, Rediscover, LanguageMix, NewReleases, TopSongs, CuratedPlaylists, Moods, Charts, TopArtists, MusicVideos, RecentlyPlayed, NewFromArtists, BecauseYouLike, DailyMix }
 
+@kotlinx.serialization.Serializable
 data class FeedShelf(
     val kind: FeedKind,
     val title: String,

@@ -1,0 +1,209 @@
+package app.celium.music.feed
+
+import app.celium.music.data.LibraryRepository
+import app.celium.music.data.PlayRecord
+import app.celium.music.data.SettingsStore
+import app.celium.music.recommend.FeedRanker
+import app.celium.music.recommend.FeedRanker.Candidate
+import app.celium.music.recommend.FeedRanker.Source
+import app.celium.music.recommend.Recommender
+import app.celium.music.sources.ytmusic.DefaultFeed
+import app.celium.music.sources.ytmusic.FeedKind
+import app.celium.music.sources.ytmusic.FeedShelf
+import app.celium.music.sources.ytmusic.FeedSnapshot
+import app.celium.music.sources.ytmusic.LanguageMixes
+import app.celium.music.sources.ytmusic.MusicItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+data class HomeFeedState(
+    val shelves: List<FeedShelf> = emptyList(),
+    /** True while a fresh feed is being built (shelves may be the saved copy meanwhile). */
+    val loading: Boolean = true,
+    /** Shown shelves come from the saved copy, not this session. */
+    val fromCache: Boolean = false,
+    /** Set when building failed and there is nothing to show. */
+    val error: String? = null,
+)
+
+/**
+ * Builds Home (SPEC §4/§6) in one go and publishes it once, so shelves never jump around:
+ * the saved feed shows instantly, a fresh one is built in the background (guest pages, language
+ * mixes, favourite artists, related artists, history radio), ranked on the device by
+ * [FeedRanker], then swapped in and saved for next launch.
+ */
+class HomeFeed(
+    private val defaultFeed: DefaultFeed,
+    private val mixes: LanguageMixes,
+    private val settings: SettingsStore,
+    private val library: LibraryRepository,
+    private val radio: suspend (String) -> List<MusicItem.Song>,
+    private val scope: CoroutineScope,
+    private val now: () -> Long,
+) {
+    private val _state = MutableStateFlow(HomeFeedState())
+    val state: StateFlow<HomeFeedState> = _state
+    private var job: Job? = null
+    private var cacheLoaded = false
+
+    /** Starts (or restarts) building a fresh feed. Safe to call often; the last call wins. */
+    fun refresh() {
+        job?.cancel()
+        job = scope.launch {
+            if (!cacheLoaded) {
+                cacheLoaded = true
+                loadCache()?.let { cached -> _state.update { if (it.shelves.isEmpty()) it.copy(shelves = cached, fromCache = true) else it } }
+            }
+            _state.update { it.copy(loading = true, error = null) }
+            val built = try { build() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            when {
+                built != null && built.isNotEmpty() -> {
+                    _state.value = HomeFeedState(built, loading = false)
+                    saveCache(built)
+                }
+                else -> _state.update {
+                    it.copy(loading = false, error = if (it.shelves.isEmpty()) "Couldn't load your feed. Check your connection." else null)
+                }
+            }
+        }
+    }
+
+    private suspend fun build(): List<FeedShelf> = coroutineScope {
+        val t = now()
+        val favourites = settings.favouriteArtists()
+        val guest = async { lastSnapshot() }
+        val plays = library.playsSince(t - 400L * DAY)
+        val liked = library.liked.first()
+        val profile = FeedRanker.Profile.build(plays, liked, favourites, t)
+        val aff = profile.affinity
+        val topArtists = topArtistNames(plays, aff)
+        // "Because you like X": your most played artist, else a favourite (rotated daily).
+        val anchor = topArtists.firstOrNull() ?: favourites.takeIf { it.isNotEmpty() }?.let { it[(t / DAY).toInt().mod(it.size)] }
+        val because = async { anchor?.let { a -> withTimeoutOrNull(PERSONAL_TIMEOUT) { mixes.becauseYouLike(a) } }.orEmpty() }
+        val releases = async { withTimeoutOrNull(PERSONAL_TIMEOUT) { mixes.latestReleases((favourites + topArtists).distinct().take(6)) }.orEmpty() }
+        // Your daily mix: radio from your two most loved tracks (needs some history).
+        val seeds = aff.tracks.entries.filter { it.value > 0.5 }.sortedByDescending { it.value }.take(2).map { it.key }
+        val daily = async {
+            withTimeoutOrNull(PERSONAL_TIMEOUT) { seeds.flatMap { id -> orEmpty { radio(id) } } }.orEmpty()
+                .filter { it.videoId !in seeds }.distinctBy { it.videoId }
+        }
+
+        val snap = guest.await()
+        val base = snap?.shelves.orEmpty()
+        compose(base, profile, plays, because.await(), anchor, releases.await(), daily.await(), t)
+    }
+
+    /** Waits for every guest source to finish (or fail) and returns that final snapshot. */
+    private suspend fun lastSnapshot(): FeedSnapshot? {
+        var last: FeedSnapshot? = null
+        withTimeoutOrNull(GUEST_TIMEOUT) { defaultFeed.load().collect { last = it } }
+        return last
+    }
+
+    internal fun compose(
+        base: List<FeedShelf>,
+        profile: FeedRanker.Profile,
+        plays: List<PlayRecord>,
+        because: List<MusicItem.Song>,
+        anchor: String?,
+        releases: List<MusicItem.Album>,
+        daily: List<MusicItem.Song>,
+        t: Long,
+    ): List<FeedShelf> {
+        fun songs(kind: FeedKind) = base.filter { it.kind == kind }.flatMap { it.items }.filterIsInstance<MusicItem.Song>()
+        fun cands(list: List<MusicItem.Song>, src: Source) = list.mapIndexed { i, s -> Candidate(s, src, i, list.size) }
+
+        val forYou = songs(FeedKind.ForYou)
+        val langMixes = base.filter { it.kind == FeedKind.LanguageMix }
+        val trending = songs(FeedKind.QuickPicks)
+        val top = songs(FeedKind.TopSongs)
+        val familiar = plays.filter { (profile.affinity.tracks[it.song.videoId] ?: 0.0) > 0.8 }.map { it.song }.distinctBy { it.videoId }
+
+        val out = mutableListOf<FeedShelf>()
+        // Top picks: big mix cards (Home groups these kinds into one carousel).
+        if (forYou.size >= 4) out += FeedShelf(FeedKind.ForYou, "Made for you", FeedRanker.rank(cands(forYou, Source.Favourite), profile, 24), id = "for_you")
+        if (daily.size >= 6) out += FeedShelf(FeedKind.DailyMix, "Your daily mix", FeedRanker.rankRadio(daily, profile).take(25), id = "daily")
+        if (because.size >= 4 && anchor != null) out += FeedShelf(FeedKind.BecauseYouLike, "Because you like $anchor", FeedRanker.rank(cands(because, Source.Related), profile, 20), id = "because")
+        langMixes.forEach { mix ->
+            val ranked = FeedRanker.rank(cands(mix.items.filterIsInstance<MusicItem.Song>(), Source.LanguageMix), profile, 24)
+            if (ranked.size >= 4) out += mix.copy(items = ranked)
+        }
+
+        // Recently played (newest first, one entry per song).
+        val recent = plays.sortedByDescending { it.startedAt }.map { it.song }.distinctBy { it.videoId }.take(15)
+        if (recent.size >= 3) out += FeedShelf(FeedKind.RecentlyPlayed, "Recently played", recent, id = "recent")
+
+        // Quick picks: one ranked blend of everything, familiar and new.
+        val quick = FeedRanker.rank(
+            cands(forYou, Source.Favourite) + cands(daily, Source.Radio) + cands(because, Source.Related) +
+                langMixes.flatMap { cands(it.items.filterIsInstance<MusicItem.Song>(), Source.LanguageMix) } +
+                cands(trending, Source.Trending) + cands(top, Source.Chart) + cands(familiar, Source.History),
+            profile, 20,
+        )
+        if (quick.size >= 4) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", quick, id = "quick")
+
+        if (releases.size >= 3) out += FeedShelf(FeedKind.NewFromArtists, "New from your artists", releases, id = "new_from")
+        Recommender.onRepeat(plays, t).takeIf { it.size >= 3 }?.let { out += FeedShelf(FeedKind.OnRepeat, "On repeat", it, id = "on_repeat") }
+
+        // The rest of the guest feed, in its own order (no hero: Top picks replace it).
+        val shown = out.flatMap { it.items }.map { it.key }.toMutableSet()
+        base.filter { it.kind !in PERSONALISED }.forEach { shelf ->
+            val items = shelf.items.filter { it.key !in shown || shelf.kind == FeedKind.TopSongs }
+            if (items.size >= 3) { out += shelf.copy(items = items); if (shelf.kind != FeedKind.TopSongs) shown += items.map { it.key } }
+        }
+        Recommender.rediscover(plays, t).takeIf { it.size >= 3 }?.let { out += FeedShelf(FeedKind.Rediscover, "Rediscover", it, id = "rediscover") }
+        return out
+    }
+
+    private fun topArtistNames(plays: List<PlayRecord>, aff: Recommender.Affinity): List<String> {
+        // Affinity keys are lower case; show the name as it was spelled on the songs.
+        val spelled = plays.flatMap { it.song.artists }.associate { it.name.lowercase() to it.name }
+        return Recommender.topArtists(aff, 5).filter { (aff.artists[it] ?: 0.0) >= 2.0 }.mapNotNull { spelled[it] }
+    }
+
+    /** The saved feed, or null if there is none or it was written by an incompatible version. */
+    private suspend fun loadCache(): List<FeedShelf>? {
+        val text = settings.get(CACHE_KEY) ?: return null
+        return try {
+            CacheJson.decodeFromString(ListSerializer(FeedShelf.serializer()), text)
+        } catch (e: kotlinx.serialization.SerializationException) {
+            null // old format: rebuilt below and overwritten
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private suspend fun saveCache(shelves: List<FeedShelf>) = settings.put(CACHE_KEY, CacheJson.encodeToString(ListSerializer(FeedShelf.serializer()), shelves))
+
+    /** A failed personal source just means that shelf is missing; cancellation still propagates. */
+    private suspend fun <T> orEmpty(block: suspend () -> List<T>): List<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    companion object {
+        private const val DAY = 86_400_000L
+        private const val CACHE_KEY = "home_feed_v1"
+        private const val GUEST_TIMEOUT = 20_000L
+        private const val PERSONAL_TIMEOUT = 12_000L
+        private val PERSONALISED = setOf(FeedKind.Hero, FeedKind.QuickPicks, FeedKind.ForYou, FeedKind.LanguageMix)
+
+        /** Kinds shown as big mix cards in the "Top picks" carousel. */
+        val MIX_KINDS = setOf(FeedKind.ForYou, FeedKind.DailyMix, FeedKind.BecauseYouLike, FeedKind.LanguageMix)
+        private val CacheJson = Json { ignoreUnknownKeys = true }
+    }
+}

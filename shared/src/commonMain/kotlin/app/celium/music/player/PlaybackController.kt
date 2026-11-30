@@ -65,6 +65,9 @@ class PlaybackController(
     /** Called when the queue changes or every few seconds while playing, so it can be saved (F026). */
     var onPersist: ((PlayQueue, Long) -> Unit)? = null
     private var radioJob: Job? = null
+
+    /** Re-orders autoplay candidates for the listener (set by the app; null = radio order). */
+    var rankAutoplay: (suspend (seed: MusicItem.Song, candidates: List<MusicItem.Song>) -> List<MusicItem.Song>)? = null
     var autoplay: Boolean = true
     /** Even out loudness between songs using YouTube's loudnessDb (F025). */
     var normalize: Boolean = true
@@ -271,6 +274,8 @@ class PlaybackController(
         if (good.size < MIN_RADIO) {
             good = good + fallback().filter { it.videoId !in known && RadioParser.isAutoplayable(it) && good.none { g -> g.videoId == it.videoId } }.shuffled()
         }
+        // Personal re-ranking (taste, skips, recently played) when the app provides it.
+        rankAutoplay?.let { rank -> good = try { rank(seed, good) } catch (e: CancellationException) { throw e } catch (e: Exception) { good } }
         val fresh = DefaultFeed.limitArtistRuns(good).take(RADIO_BATCH)
         if (fresh.isNotEmpty()) session.update { it.copy(queue = it.queue.add(fresh, QueueOrigin.Autoplay)) }
     }

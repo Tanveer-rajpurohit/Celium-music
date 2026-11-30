@@ -88,7 +88,7 @@ data class PlayQueue(
     /** End of a shuffled repeat-all queue: a fresh random order, not starting with the song just played. */
     private fun reshuffled(random: Random): PlayQueue {
         val last = current
-        var order = entries.shuffled(random)
+        var order = SmartShuffle.spread(entries, random) { it.song.artists.firstOrNull()?.name }
         if (order.size > 1 && order.first().id == last?.id) order = order.drop(1) + order.first()
         return copy(entries = order, index = 0, unshuffled = unshuffled ?: entries)
     }
@@ -101,7 +101,7 @@ data class PlayQueue(
         if (on == shuffled || isEmpty) return copy(shuffled = on)
         return if (on) {
             val head = entries.take(index + 1)
-            copy(entries = head + entries.drop(index + 1).shuffled(random), shuffled = true, unshuffled = entries)
+            copy(entries = head + SmartShuffle.spread(entries.drop(index + 1), random) { it.song.artists.firstOrNull()?.name }, shuffled = true, unshuffled = entries)
         } else {
             val original = unshuffled ?: entries
             val cur = current?.id

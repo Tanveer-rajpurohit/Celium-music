@@ -10,6 +10,7 @@ data class BrowseRef(val browseId: String, val params: String? = null)
 data class ArtistRef(val name: String, val id: String?)
 
 /** Something shown in a shelf. */
+@Serializable
 sealed interface MusicItem {
     /** Stable id used for de-duplication across shelves. */
     val key: String
@@ -38,6 +39,7 @@ sealed interface MusicItem {
         val artistLine get() = artists.joinToString(", ") { it.name }
     }
 
+    @Serializable
     data class Album(
         val ref: BrowseRef,
         override val title: String,
@@ -49,6 +51,7 @@ sealed interface MusicItem {
         override val key get() = "album:${ref.browseId}"
     }
 
+    @Serializable
     data class Playlist(
         val ref: BrowseRef,
         override val title: String,
@@ -58,6 +61,7 @@ sealed interface MusicItem {
         override val key get() = "playlist:${ref.browseId}"
     }
 
+    @Serializable
     data class Artist(
         val ref: BrowseRef,
         override val title: String,
@@ -68,6 +72,7 @@ sealed interface MusicItem {
     }
 
     /** Mood or genre tile. [color] is ARGB from YouTube's stripe colour, when given. */
+    @Serializable
     data class Mood(
         val ref: BrowseRef,
         override val title: String,
