@@ -56,6 +56,16 @@ class HomeFeed(
     val state: StateFlow<HomeFeedState> = _state
     private var job: Job? = null
     private var cacheLoaded = false
+    /** When the shown feed was built (0 = never this session). */
+    private var builtAt = 0L
+    /** Guest pages change slowly; reuse them for [GUEST_TTL] so quiet rebuilds stay cheap. */
+    private var guestCache: Pair<Long, FeedSnapshot>? = null
+
+    /** Rebuilds if the feed is older than [STALE_MS] (opening Home after a while). */
+    fun refreshIfStale() { if (now() - builtAt > STALE_MS && job?.isActive != true) refresh() }
+
+    /** Called after listening: rebuild in the background so Recently played, your mix and picks follow what you hear. */
+    fun refreshAfterListening() { if (job?.isActive != true) refresh() }
 
     /** Starts (or restarts) building a fresh feed. Safe to call often; the last call wins. */
     fun refresh() {
@@ -69,6 +79,7 @@ class HomeFeed(
             val built = try { build() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             when {
                 built != null && built.isNotEmpty() -> {
+                    builtAt = now()
                     _state.value = HomeFeedState(built, loading = false)
                     saveCache(built)
                 }
@@ -85,7 +96,8 @@ class HomeFeed(
         val guest = async { lastSnapshot() }
         val plays = library.playsSince(t - 400L * DAY)
         val liked = library.liked.first()
-        val profile = FeedRanker.Profile.build(plays, liked, favourites, t)
+        // Variety changes every half hour (each rebuild), not once a day.
+        val profile = FeedRanker.Profile.build(plays, liked, favourites, t).copy(day = (t / VARIETY_MS).toInt())
         val aff = profile.affinity
         val topArtists = topArtistNames(plays, aff)
         // "Because you like X": your most played artist, else a favourite (rotated daily).
@@ -106,10 +118,15 @@ class HomeFeed(
 
     /** Waits for every guest source to finish (or fail) and returns that final snapshot. */
     private suspend fun lastSnapshot(): FeedSnapshot? {
+        guestCache?.takeIf { now() - it.first < GUEST_TTL }?.let { return it.second }
         var last: FeedSnapshot? = null
         withTimeoutOrNull(GUEST_TIMEOUT) { defaultFeed.load().collect { last = it } }
+        last?.takeIf { it.sources.none { s -> s.error != null } }?.let { guestCache = now() to it }
         return last
     }
+
+    /** Forget cached guest pages (languages or region changed). */
+    fun invalidate() { guestCache = null }
 
     internal fun compose(
         base: List<FeedShelf>,
@@ -200,6 +217,9 @@ class HomeFeed(
         private const val CACHE_KEY = "home_feed_v1"
         private const val GUEST_TIMEOUT = 20_000L
         private const val PERSONAL_TIMEOUT = 12_000L
+        private const val STALE_MS = 30 * 60_000L
+        private const val GUEST_TTL = 30 * 60_000L
+        private const val VARIETY_MS = 30 * 60_000L
         private val PERSONALISED = setOf(FeedKind.Hero, FeedKind.QuickPicks, FeedKind.ForYou, FeedKind.LanguageMix)
 
         /** Kinds shown as big mix cards in the "Top picks" carousel. */

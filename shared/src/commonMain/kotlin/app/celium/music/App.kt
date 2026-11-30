@@ -162,7 +162,7 @@ private fun AppContent(container: AppContainer) {
     val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
 
     fun open(item: MusicItem) = when (item) {
-        is MusicItem.Song -> container.playback.play(item)
+        is MusicItem.Song -> container.playback.startRadio(item) // a single song starts a station
         is MusicItem.Album -> stack.add(Route.Browse(item.ref, item.title))
         is MusicItem.Playlist -> stack.add(Route.Browse(item.ref, item.title))
         is MusicItem.Artist -> stack.add(Route.Browse(item.ref, item.title))
@@ -188,6 +188,7 @@ private fun AppContent(container: AppContainer) {
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
                     codes?.let { container.settings.setLanguages(it) }
+                    container.homeFeed.invalidate()
                     container.homeFeed.refresh() // start building Home while artists are picked
                     pickLangs = container.settings.languages(container.region)
                     pickArtists = container.settings.favouriteArtists()
@@ -232,7 +233,7 @@ private fun AppContent(container: AppContainer) {
                     browseTiles = feedState.shelves.firstOrNull { it.kind == app.celium.music.sources.ytmusic.FeedKind.Moods }?.items.orEmpty().take(16),
                 )
             }
-            Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { container.homeFeed.refresh() }, onToast = { showToast(it) },
+            Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { container.homeFeed.invalidate(); container.homeFeed.refresh() }, onToast = { showToast(it) },
                 onEditArtists = { uiScope.launch { pickLangs = container.settings.languages(container.region); pickArtists = container.settings.favouriteArtists(); stack.add(Route.Artists) } },
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null)
             is Route.Songs -> app.celium.music.ui.home.SongListScreen(

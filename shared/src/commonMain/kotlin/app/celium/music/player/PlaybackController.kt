@@ -109,9 +109,21 @@ class PlaybackController(
 
     fun play(song: MusicItem.Song) = playAll(listOf(song), 0)
 
+    /**
+     * A station from one song (tapping a song in the feed or search): plays it, then keeps about
+     * [STATION_SIZE] related songs queued, adding one for each song played.
+     */
+    fun startRadio(song: MusicItem.Song) {
+        radioJob?.cancel()
+        pool.clear(); poolSeeds.clear()
+        session.update { it.copy(queue = it.queue.start(listOf(song), 0, QueueOrigin.Radio)) }
+        startCurrent()
+    }
+
     fun playAll(songs: List<MusicItem.Song>, start: Int = 0, origin: QueueOrigin = QueueOrigin.User) {
         if (songs.isEmpty()) return
         radioJob?.cancel()
+        pool.clear(); poolSeeds.clear()
         session.update { it.copy(queue = it.queue.start(songs, start, origin)) }
         startCurrent()
     }
@@ -120,6 +132,7 @@ class PlaybackController(
     fun playShuffled(songs: List<MusicItem.Song>, origin: QueueOrigin = QueueOrigin.Album) {
         if (songs.isEmpty()) return
         radioJob?.cancel()
+        pool.clear(); poolSeeds.clear()
         val start = kotlin.random.Random.nextInt(songs.size)
         session.update { it.copy(queue = it.queue.start(songs, start, origin).setShuffle(true)) }
         startCurrent()
@@ -163,7 +176,23 @@ class PlaybackController(
     }
     fun move(entryId: Long, to: Int) = session.update { it.copy(queue = it.queue.move(entryId, to)) }
     fun setRepeat(mode: RepeatMode) = session.update { it.copy(queue = it.queue.withRepeat(mode)) }
-    fun setShuffle(on: Boolean) = session.update { it.copy(queue = it.queue.setShuffle(on)) }
+    /**
+     * Shuffle. In a station (or autoplay) this fetches fresh related songs and shuffles them in,
+     * so you hear something new; in a playlist or album it reorders that list.
+     */
+    fun setShuffle(on: Boolean) {
+        val cur = queue.current
+        if (!on || cur == null || cur.origin !in STATION_ORIGINS) { session.update { it.copy(queue = it.queue.setShuffle(on)) }; return }
+        session.update { it.copy(queue = it.queue.setShuffle(true)) }
+        radioJob?.cancel()
+        radioJob = scope.launch {
+            val seeds = (listOf(cur.song) + queue.upNext.map { it.song }.shuffled().take(2)).distinctBy { it.videoId }
+            val played = queue.entries.take(queue.index + 1).map { it.song.videoId }.toSet()
+            val fresh = seeds.flatMap { fetchRadio(it) } + queue.upNext.filter { it.origin != QueueOrigin.User }.map { it.song }
+            val mixed = SmartShuffle.spread(fresh.filter { it.videoId !in played }.distinctBy { it.videoId }) { it.artists.firstOrNull()?.name }
+            if (mixed.isNotEmpty()) session.update { it.copy(queue = it.queue.replaceUpcoming(mixed.take(STATION_SIZE), cur.origin).setShuffleFlag()) }
+        }
+    }
     fun seekTo(ms: Long) = player.seekTo(ms)
 
     fun togglePause() {
@@ -307,11 +336,58 @@ class PlaybackController(
             playing = Triple(entry.song, clock(), entry.origin.name.lowercase())
             session.update { it.copy(resolving = false) }
             prefetchNext()
-            if (queue.upNext.isEmpty() && autoplay && queue.repeat == RepeatMode.Off) {
-                radioJob?.cancel()
-                radioJob = scope.launch { appendRadio(entry.song) }
-            }
+            topUp()
         }
+    }
+
+    // --- Station / suggestions ---
+
+    /** Related songs fetched but not queued yet, so topping up doesn't need a request per song. */
+    private val pool = ArrayDeque<MusicItem.Song>()
+    private val poolSeeds = mutableSetOf<String>()
+
+    /**
+     * Keeps the queue full: a station holds about [STATION_SIZE] songs ahead; a playlist or album
+     * gets [RADIO_BATCH] suggestions when only a couple of its songs are left.
+     */
+    private fun topUp() {
+        if (!autoplay || queue.repeat != RepeatMode.Off) return
+        val cur = queue.current ?: return
+        val ahead = queue.upNext.size
+        val station = cur.origin in STATION_ORIGINS || queue.upNext.any { it.origin in STATION_ORIGINS }
+        val want = when {
+            station -> STATION_SIZE - ahead
+            ahead <= LIST_LOW -> RADIO_BATCH
+            else -> 0
+        }
+        if (want <= 0) return
+        if (radioJob?.isActive == true) return
+        radioJob = scope.launch {
+            val known = queue.entries.map { it.song.videoId }.toMutableSet()
+            if (pool.count { it.videoId !in known } < want) refillPool()
+            val add = mutableListOf<MusicItem.Song>()
+            while (add.size < want && pool.isNotEmpty()) { val s = pool.removeFirst(); if (known.add(s.videoId)) add += s }
+            if (add.isNotEmpty()) session.update { it.copy(queue = it.queue.add(add, if (station) QueueOrigin.Radio else QueueOrigin.Autoplay)) }
+        }
+    }
+
+    /** Radio from a recent song not used as a seed yet (varies the station), ranked for you. */
+    private suspend fun refillPool() {
+        val recent = (listOfNotNull(queue.current?.song) + queue.upNext.takeLast(5).map { it.song } + queue.entries.take(queue.index).takeLast(5).map { it.song })
+        val seed = recent.firstOrNull { it.videoId !in poolSeeds } ?: recent.randomOrNull() ?: return
+        poolSeeds += seed.videoId
+        val known = queue.entries.map { it.song.videoId }.toSet() + pool.map { it.videoId }
+        var fresh = fetchRadio(seed).filter { it.videoId !in known }
+        if (fresh.size < MIN_RADIO) fresh = fresh + fallback().filter { it.videoId !in known && RadioParser.isAutoplayable(it) && fresh.none { f -> f.videoId == it.videoId } }.shuffled()
+        pool.addAll(DefaultFeed.limitArtistRuns(fresh))
+    }
+
+    /** One guest radio request, filtered to playable music and re-ranked by taste when available. */
+    private suspend fun fetchRadio(seed: MusicItem.Song): List<MusicItem.Song> {
+        val songs = try { radio(seed.videoId) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+        val good = songs.filter { RadioParser.isAutoplayable(it) && it.videoId != seed.videoId }.distinctBy { it.videoId }
+        val rank = rankAutoplay ?: return good
+        return try { rank(seed, good) } catch (e: CancellationException) { throw e } catch (e: Exception) { good }
     }
 
     /** Turns loud songs down towards the target; never boosts (avoids clipping). */
@@ -345,7 +421,12 @@ class PlaybackController(
     }
 
     companion object {
-        const val RADIO_BATCH = 20
+        const val RADIO_BATCH = 30
+        /** Songs kept ahead in a station. */
+        const val STATION_SIZE = 30
+        /** A list gets suggestions when this few of its songs are left. */
+        private const val LIST_LOW = 2
+        private val STATION_ORIGINS = setOf(QueueOrigin.Radio, QueueOrigin.Autoplay)
         private const val FADE_MS = 10_000L
         /** YouTube reports loudness relative to its own reference; 0 dB = already at reference. */
         private const val TARGET_LOUDNESS_DB = 0.0

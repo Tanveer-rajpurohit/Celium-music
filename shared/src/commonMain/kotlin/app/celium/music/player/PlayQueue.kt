@@ -6,7 +6,11 @@ import kotlin.random.Random
 enum class RepeatMode { Off, All, One }
 
 /** Where a queue entry came from (shown in the queue, and used by recommendations later). */
-enum class QueueOrigin { User, Album, Autoplay }
+/**
+ * Where a queue entry came from. [Radio] = a station started from one song (feed, search):
+ * it keeps refilling with related songs. [Autoplay] = suggestions added after a list ends.
+ */
+enum class QueueOrigin { User, Album, Autoplay, Radio }
 
 data class QueueEntry(val id: Long, val song: MusicItem.Song, val origin: QueueOrigin)
 
@@ -92,6 +96,21 @@ data class PlayQueue(
         if (order.size > 1 && order.first().id == last?.id) order = order.drop(1) + order.first()
         return copy(entries = order, index = 0, unshuffled = unshuffled ?: entries)
     }
+
+    /**
+     * Swaps the upcoming suggestions for [songs], keeping songs the user queued themselves
+     * (Play next / Add to queue) in front of them.
+     */
+    fun replaceUpcoming(songs: List<MusicItem.Song>, origin: QueueOrigin): PlayQueue {
+        if (isEmpty) return this
+        var id = nextId
+        val kept = upNext.filter { it.origin == QueueOrigin.User }
+        val fresh = songs.map { QueueEntry(id++, it, origin) }
+        return copy(entries = entries.take(index + 1) + kept + fresh, nextId = id, unshuffled = null)
+    }
+
+    /** Marks the queue as shuffled without reordering (the songs were already shuffled). */
+    fun setShuffleFlag(): PlayQueue = copy(shuffled = true)
 
     fun previous(): PlayQueue? = if (index > 0) copy(index = index - 1) else if (repeat == RepeatMode.All && entries.isNotEmpty()) copy(index = entries.lastIndex) else null
 

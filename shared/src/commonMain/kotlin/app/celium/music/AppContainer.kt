@@ -156,8 +156,13 @@ class AppContainer(
             runCatching { queueStore.load() }.getOrNull()?.let { playback.restore(it.queue, it.positionMs) }
             playback.onPersist = { q, pos -> scope.launch { runCatching { queueStore.save(q, pos) } } }
             playback.onClear = { scope.launch { runCatching { queueStore.clear() } } }
+            var finished = 0
             playback.onPlayFinished = { song, startedAt, ms, completed, reason ->
-                if (ms > 0) scope.launch { runCatching { library.recordPlay(song, startedAt, ms, completed, reason) } }
+                if (ms > 0) scope.launch {
+                    runCatching { library.recordPlay(song, startedAt, ms, completed, reason) }
+                    // Every few songs, refresh Home quietly so it follows what you listen to.
+                    if (completed && ++finished % 3 == 0) { profileCache = null; homeFeed.refreshAfterListening() }
+                }
             }
         }
     }

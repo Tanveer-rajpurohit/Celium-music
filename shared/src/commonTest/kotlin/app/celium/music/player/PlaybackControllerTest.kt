@@ -62,10 +62,30 @@ class PlaybackControllerTest {
         c.playAll(listOf(song("a"), song("b")))
         advanceUntilIdle()
         assertTrue("b" in resolveCalls, "next song should be resolved early")
-        val before = resolveCalls.size
         c.next(); advanceUntilIdle()
-        assertEquals(before, resolveCalls.size, "Next used the cached stream")
+        assertEquals(1, resolveCalls.count { it == "b" }, "Next used the cached stream")
         assertEquals(listOf("a", "b"), p.played)
+    }
+
+    @Test fun stationKeepsThirtySongsAheadAndAddsOnePerSong() = runTest {
+        radioSongs = (1..70).map { song("s$it", artist = "Artist${it % 9}") }
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.startRadio(song("seed"))
+        advanceUntilIdle()
+        assertEquals(PlaybackController.STATION_SIZE, c.queue.upNext.size)
+        c.next(); advanceUntilIdle()
+        assertEquals(PlaybackController.STATION_SIZE, c.queue.upNext.size, "one more song was added for the one played")
+        assertEquals(QueueOrigin.Radio, c.queue.current?.origin)
+    }
+
+    @Test fun shuffleInStationBringsInNewRelatedSongs() = runTest {
+        radioSongs = (1..30).map { song("s$it", artist = "Artist${it % 7}") }
+        val p = FakeAudioPlayer(); val c = controller(p)
+        c.startRadio(song("seed")); advanceUntilIdle()
+        radioSongs = (1..30).map { song("n$it", artist = "New${it % 7}") }
+        c.setShuffle(true); advanceUntilIdle()
+        assertTrue(c.queue.shuffled)
+        assertTrue(c.queue.upNext.any { it.song.videoId.startsWith("n") }, "fresh related songs were shuffled in")
     }
 
     @Test fun failingSongIsSkipped() = runTest {

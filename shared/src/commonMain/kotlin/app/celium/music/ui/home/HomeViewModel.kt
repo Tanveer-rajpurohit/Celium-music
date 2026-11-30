@@ -13,7 +13,7 @@ sealed interface HomeEvent {
 class HomeViewModel(private val feed: HomeFeed) : ViewModel() {
     val state: StateFlow<HomeFeedState> = feed.state
 
-    init { if (feed.state.value.loading && feed.state.value.shelves.isEmpty()) feed.refresh() }
+    init { feed.refreshIfStale() }
 
     fun onEvent(e: HomeEvent) = when (e) {
         HomeEvent.Retry -> feed.refresh()
