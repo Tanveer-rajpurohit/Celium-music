@@ -15,6 +15,7 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.vlcj)
 }
 
 // Pass -Pcelium.debugNetwork=true or -Pcelium.dataDir=/path to ./gradlew :apps:desktop:run.

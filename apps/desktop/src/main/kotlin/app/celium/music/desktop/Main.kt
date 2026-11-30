@@ -1,5 +1,11 @@
 package app.celium.music.desktop
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -11,13 +17,28 @@ import app.celium.music.player.UnavailableAudioPlayer
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
 
+/** Space play/pause, Ctrl+→/← next/previous, Ctrl+↑/↓ seek ±10 s, and the keyboard's media keys. */
+private fun handleShortcut(e: KeyEvent, c: AppContainer): Boolean {
+    val p = c.playback
+    val pos = c.audioPlayer.state.value.positionMs
+    when {
+        e.key == Key.Spacebar || e.key == Key.MediaPlayPause -> p.togglePause()
+        e.key == Key.MediaNext || (e.isCtrlPressed && e.key == Key.DirectionRight) -> p.next()
+        e.key == Key.MediaPrevious || (e.isCtrlPressed && e.key == Key.DirectionLeft) -> p.previous()
+        e.isCtrlPressed && e.key == Key.DirectionUp -> p.seekTo(pos + 10_000)
+        e.isCtrlPressed && e.key == Key.DirectionDown -> p.seekTo((pos - 10_000).coerceAtLeast(0))
+        else -> return false
+    }
+    return true
+}
+
 fun main() {
     val debugNetwork = System.getProperty("celium.debugNetwork") == "true"
     val container = AppContainer(
         database = createDesktopDatabase(),
         httpEngine = OkHttp.create(),
         io = Dispatchers.IO,
-        audioPlayer = UnavailableAudioPlayer(),
+        audioPlayer = VlcAudioPlayer.createOrNull() ?: UnavailableAudioPlayer(),
         isDebug = System.getProperty("celium.debug") != "false",
         appVersion = System.getProperty("celium.version") ?: "dev",
         deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
@@ -30,6 +51,8 @@ fun main() {
             onCloseRequest = ::exitApplication,
             title = "Celium Music",
             state = rememberWindowState(width = 1280.dp, height = 820.dp),
+            // Shortcuts (F054). onKeyEvent runs only if nothing focused used the key, so typing a space in search still works.
+            onKeyEvent = { e -> e.type == KeyEventType.KeyDown && handleShortcut(e, container) },
         ) {
             App(container)
         }

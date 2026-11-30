@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 class UnavailableAudioPlayer : AudioPlayer {
     override val state: StateFlow<PlayerState> = MutableStateFlow(PlayerState())
     override val isAvailable = false
-    override val unavailableReason = "Desktop audio isn't built yet (feature F018, VLC player). Stream lookup still works."
+    override val unavailableReason = "To play music on desktop, install VLC media player (videolan.org, 64-bit) and restart Celium."
     override fun setListener(listener: PlayerListener) = Unit
     override fun play(stream: ResolvedStream, meta: TrackMeta) = Unit
     override fun seekTo(positionMs: Long) = Unit

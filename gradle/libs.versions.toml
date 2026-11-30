@@ -21,6 +21,7 @@ targetSdk = "37"
 jvmToolchain = "21"
 
 [libraries]
+vlcj = { module = "uk.co.caprica:vlcj", version.ref = "vlcj" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
