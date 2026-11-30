@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.celium.music.ui.theme.CeliumColors
 
 /** Thin line icons drawn in code (one consistent family, no icon font). */
-enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close, Up, More, Check, PlaylistAdd, Trash, Edit, Radio, Lyrics, Timer, ChevronRight, Sparkle, Palette, Person, Album, Share }
+enum class Icon { Home, Search, Library, Play, Pause, Next, Previous, Heart, HeartFilled, Plus, Back, Down, Settings, Shuffle, Repeat, Queue, Close, Up, More, Check, PlaylistAdd, Trash, Edit, Radio, Lyrics, Timer, ChevronRight, Sparkle, Palette, Person, Album, Share, Send, Download, Equalizer }
 
 @Composable
 fun LineIcon(icon: Icon, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = CeliumColors.TextPrimary) {
@@ -72,6 +72,9 @@ private fun DrawScope.drawIcon(icon: Icon, color: Color) {
         Icon.Palette -> { drawCircle(color, w * .34f, p(.5f, .5f), style = s); drawCircle(color, w * .05f, p(.38f, .36f)); drawCircle(color, w * .05f, p(.6f, .34f)); drawCircle(color, w * .05f, p(.68f, .54f)) }
         Icon.Person -> { drawCircle(color, w * .15f, p(.5f, .34f), style = s); drawArc(color, 200f, 140f, false, p(.2f, .58f), Size(w * .6f, w * .5f), style = s) }
         Icon.Share -> { line(p(.5f, .16f), p(.5f, .6f)); line(p(.5f, .16f), p(.34f, .32f)); line(p(.5f, .16f), p(.66f, .32f)); path { moveTo(p(.3f, .46f).x, p(0f, .46f).y); lineTo(p(.22f, 0f).x, p(0f, .46f).y); lineTo(p(.22f, 0f).x, p(0f, .84f).y); lineTo(p(.78f, 0f).x, p(0f, .84f).y); lineTo(p(.78f, 0f).x, p(0f, .46f).y); lineTo(p(.7f, 0f).x, p(0f, .46f).y) } }
+        Icon.Send -> path { moveTo(p(.14f, .46f).x, p(0f, .46f).y); lineTo(p(.86f, 0f).x, p(0f, .16f).y); lineTo(p(.58f, 0f).x, p(0f, .86f).y); lineTo(p(.46f, 0f).x, p(0f, .56f).y); close() }
+        Icon.Download -> { line(p(.5f, .16f), p(.5f, .64f)); line(p(.5f, .64f), p(.32f, .46f)); line(p(.5f, .64f), p(.68f, .46f)); line(p(.2f, .82f), p(.8f, .82f)) }
+        Icon.Equalizer -> { line(p(.25f, .2f), p(.25f, .8f)); line(p(.5f, .2f), p(.5f, .8f)); line(p(.75f, .2f), p(.75f, .8f)); line(p(.17f, .62f), p(.33f, .62f)); line(p(.42f, .36f), p(.58f, .36f)); line(p(.67f, .52f), p(.83f, .52f)) }
         Icon.Album -> { drawCircle(color, w * .34f, p(.5f, .5f), style = s); drawCircle(color, w * .08f, p(.5f, .5f), style = s) }
     }
 }
