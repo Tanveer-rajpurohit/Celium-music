@@ -3,8 +3,22 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Passing: **5 / 124**. Partial (verified on desktop or by unit tests, phone check pending): **41**. Failing: **78**.
-- Current build: **0.6.0** (versionCode 6). Phone checklist: `docs/TESTING-0.6.0.md`.
+- Current build: **0.7.0** (versionCode 7). Phone checklist: `docs/TESTING-0.7.0.md`.
+- Feature counts: see `features.json` (partial = verified on desktop/unit tests, phone pending).
+
+---
+
+## 2026-11-30: Session 3 (continued: APK 0.7.0, user feedback round)
+**User asked for:** real artist photos in onboarding, search without the button, better onboarding/feed/artist/queue UI, no layout jumps when Home loads, ⋮ menus instead of row buttons, swipe without the other side flashing, Add to playlist from the queue/player, playlist swipe actions, no swipe in search, nicer switches, a real feed algorithm, Apple Music style, one glass design family, Echo-style customisation, and the reference colours (cool white, ocean blue-teal, magenta/indigo/sunset glows; no lime/yellow, no raw art colours).
+
+**Done**
+- `HomeFeed` builds Home in one go (saved copy shows instantly), `FeedRanker` ranks songs on the device, `SmartShuffle` spreads artists, autoplay re-ranked by taste. New shelves: daily mix, because you like X, new from your artists, recently played. Tests: FeedRankerTest (5), SmartShuffleTest (3).
+- Design: `Glow` palette (ocean, magenta, indigo, sunset, sea glass) is the only colour source; art picks the nearest. One `ActionButton` (icon, no wrap), `ActionSheet` ⋮ menus, `CeliumSwitch`, `ListHeader`/`TopBar`, swipe fix.
+- Screens rebuilt: Home, Search (live), Artist page, album/playlist/mix pages, Queue, Player actions, Library, onboarding (real photos, related artists), Settings with Appearance (theme incl. black, accent, match art, glass, player background, font, lyrics size, logo, breathing art, swipe, motion).
+
+**Verified:** all unit tests; desktop screenshots of onboarding, Home, player. Photos, audio and lyrics need the phone (blocked from the cloud box). Checklist: `docs/TESTING-0.7.0.md`.
+
+**Next:** animated shader glows, desktop playback (F018), downloads, Spotify/YouTube import.
 
 ---
 

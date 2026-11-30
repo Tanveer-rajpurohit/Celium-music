@@ -402,7 +402,7 @@
         "Set Repeat all and verify the queue restarts"
       ],
       "status": "partial",
-      "note": "Shuffle picks a random start; repeat-all with shuffle reshuffles at the end. Unit tests pass; phone check in docs/TESTING-0.6.0.md",
+      "note": "Smart shuffle spreads artists (SmartShuffleTest); reshuffle on repeat-all.",
       "verified_on": [
         "linux-desktop"
       ]
@@ -647,7 +647,7 @@
       "verified_on": [
         "linux-desktop"
       ],
-      "note": "Seen on desktop: 'sidhu' returns suggestions (250 ms debounce). Unit tests pass; phone check in docs/TESTING-0.6.0.md"
+      "note": "Results update while typing (450 ms), suggestion chips, no Search button. Phone check: docs/TESTING-0.7.0.md"
     },
     {
       "id": "F036",
@@ -1412,7 +1412,7 @@
       "verified_on": [
         "linux-desktop"
       ],
-      "note": "Recommender (30-day half-life, early skips down-weighted) after 8+ plays. Unit tests pass; phone check in docs/TESTING-0.6.0.md"
+      "note": "FeedRanker blend of favourites, radio, related, language mixes, charts and history (FeedRankerTest)."
     },
     {
       "id": "F082",
