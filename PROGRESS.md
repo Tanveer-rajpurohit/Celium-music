@@ -3,8 +3,22 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Current build: **0.7.0** (versionCode 7). Phone checklist: `docs/TESTING-0.7.0.md`.
+- Current build: **0.8.0** (versionCode 8). Phone checklist: `docs/TESTING-0.8.0.md`.
 - Feature counts: see `features.json` (partial = verified on desktop/unit tests, phone pending).
+
+---
+
+## 2026-11-30: Session 3 (continued: APK 0.8.0)
+**User asked for:** feed song taps queueing only ~12 songs and shuffle just reordering them; queue should hold ~30 and grow one per song; playlists get suggestions at the end; Home should update as you listen, not once a day; then all remaining work (shaders etc.).
+
+**Done**
+- Stations: a single song tap starts a station (`QueueOrigin.Radio`), 30 ahead, topped up per song from a ranked pool; station shuffle fetches new related songs; lists get 30 suggestions when 2 are left. Tests: station size, related shuffle.
+- Home rebuilds every 3 finished songs and when stale (30 min), guest pages cached 30 min, variety per rebuild.
+- Animated mesh-glow shader (AGSL/SkSL, desktop test compiles it), screen transitions, full-screen karaoke lyrics.
+- Not interested / Don't suggest artist, share link, import YouTube playlist by link, Your stats.
+- Desktop: VLC playback (vlcj, untested here: no VLC on the cloud box), keyboard + media keys. CI uploads the APK and builds a Windows MSI. README.
+
+**Not done:** downloads, Spotify import / YouTube sign-in, equaliser, widget, scrobbling, in-app updates.
 
 ---
 

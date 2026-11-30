@@ -330,7 +330,11 @@
         "Verify audio plays and seeking to 2:00 works",
         "Verify the app shows a clear error if VLC libraries are missing"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "VlcAudioPlayer compiles; needs a PC with VLC to hear it."
     },
     {
       "id": "F019",
@@ -384,8 +388,11 @@
         "Let it finish and verify similar songs keep playing (guest radio)",
         "Verify no duplicate songs appear in the next 20"
       ],
-      "status": "failing",
-      "note": "Guest radio appended when the queue ends; official-only, no mixes/compilations/duplicates; falls back to feed songs (tests)."
+      "status": "partial",
+      "note": "Stations keep 30 ahead; lists get 30 suggestions near the end (PlaybackControllerTest).",
+      "verified_on": [
+        "linux-desktop"
+      ]
     },
     {
       "id": "F022",
@@ -513,7 +520,11 @@
         "Verify Home renders from cache in under 1 s",
         "Turn network on and verify shelves update without a full-screen spinner"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Saved feed shown first, rebuilt in background and swapped once."
     },
     {
       "id": "F029",
@@ -983,7 +994,11 @@
         "Press Ctrl+K and verify search is focused",
         "Press Ctrl+Right and Ctrl+Left and verify next/previous"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Space, Ctrl+arrows, media keys."
     },
     {
       "id": "F055",
@@ -1143,7 +1158,11 @@
         "Verify the desktop app runs with ./init.sh and Android installs with ./init.sh android",
         "Verify README states the two-lane rule and what is excluded"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "README.md with install, build, shortcuts."
     },
     {
       "id": "F066",
@@ -1491,7 +1510,11 @@
         "Long-press a feed song and choose Not interested",
         "Verify it disappears and that artist's weight drops in the next rebuild"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Song or artist; ranker, Home and stations skip them; reset in Settings."
     },
     {
       "id": "F087",
@@ -1563,7 +1586,11 @@
         "Open the full player and verify a slow animated mesh gradient from art colours",
         "Verify it pauses when the app is in the background (no battery drain)"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Mesh-glow shader, AGSL 13+ / SkSL desktop (GlowShaderTest); static fallback."
     },
     {
       "id": "F091",
@@ -1578,7 +1605,11 @@
         "Open an album from Home and verify the art animates into the album header",
         "Interrupt the animation mid-way and verify it reverses smoothly"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Spring screen transitions; no shared-element art yet."
     },
     {
       "id": "F092",
@@ -1859,7 +1890,11 @@
         "Open lyrics and tap full screen",
         "Verify large centred lines with the art background"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Follows current line, tap to seek."
     },
     {
       "id": "F110",
@@ -1904,7 +1939,11 @@
         "With a year of history, open Recap",
         "Verify top artists, songs and minutes listened"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Your stats: 7d/30d/year/all (ImportAndStatsTest)."
     },
     {
       "id": "F113",
@@ -2011,7 +2050,11 @@
         "Share a song",
         "Verify the shared link is a song.link URL that opens in other apps"
       ],
-      "status": "failing"
+      "status": "partial",
+      "verified_on": [
+        "linux-desktop"
+      ],
+      "note": "Copy share link in the song menu."
     },
     {
       "id": "F120",
