@@ -37,7 +37,7 @@ import app.celium.music.ui.theme.Space
 
 /** Synced lyrics on frosted glass (F096/F097): current line bright and large, tap a line to seek. */
 @Composable
-fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, onSeek: (Long) -> Unit) {
+fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, onSeek: (Long) -> Unit, onFullScreen: (() -> Unit)? = null) {
     var lyrics by remember(song.videoId) { mutableStateOf<Lyrics?>(null) }
     var expanded by remember(song.videoId) { mutableStateOf(false) }
     LaunchedEffect(song.videoId) {
@@ -74,7 +74,10 @@ fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, o
                         style = CeliumType.Title.copy(color = color, fontSize = 22.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
                     )
                 }
-                ActionButton(if (expanded) "Follow along" else "Full lyrics") { expanded = !expanded }
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    onFullScreen?.let { ActionButton("Full screen", icon = app.celium.music.ui.components.Icon.Lyrics, onClick = it) }
+                    ActionButton(if (expanded) "Follow along" else "All lines") { expanded = !expanded }
+                }
                 BasicText("Lyrics from ${l.source}", style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.55f)))
             }
         }

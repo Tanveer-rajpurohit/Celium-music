@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ private sealed interface Route {
     data class LocalPlaylist(val id: Long) : Route
     data class Songs(val list: app.celium.music.ui.home.SongList) : Route
     data object Stats : Route
+    data object Lyrics : Route
 }
 
 /** What the shared ⋮ sheet is showing. */
@@ -159,7 +161,7 @@ private fun AppContent(container: AppContainer) {
     val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val route = stack.last()
-    val fullScreen = route == Route.Player || route == Route.Languages || route == Route.Artists
+    val fullScreen = route == Route.Player || route == Route.Lyrics || route == Route.Languages || route == Route.Artists
     val bottomPad = Size.tabBar + Space.m + (if (nowPlaying != null) Size.nowPlayingBar + Space.s else 0.dp)
     val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
 
@@ -186,6 +188,13 @@ private fun AppContent(container: AppContainer) {
         BackHandler(enabled = stack.size > 1 || tab != Tab.Home) { if (stack.size > 1) stack.removeLast() else tab = Tab.Home }
         // Screen content is the backdrop the floating glass controls refract.
         Box(Modifier.fillMaxSize().background(CeliumColors.Background).layerBackdrop(backdrop).nestedScroll(scrollWatcher)) {
+        // Screen changes: pushed pages slide in from the right, going back reverses, the player rises from the bottom.
+        val reduceMotion = app.celium.music.ui.theme.LocalVisualPrefs.current.reduceMotion
+        androidx.compose.animation.AnimatedContent(
+            targetState = Nav(route, stack.size, tab),
+            transitionSpec = { navTransition(initialState, targetState, reduceMotion) },
+            contentKey = { it.route },
+        ) { nav -> val route = nav.route
         when (route) {
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
@@ -289,7 +298,8 @@ private fun AppContent(container: AppContainer) {
             )
             Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) },
                 onAddToPlaylist = addToPlaylist, onMore = { menu = Menu.Song(it) },
-                lyrics = { song, pos -> app.celium.music.ui.player.LyricsCard(container.lyrics, song, pos, container.playback::seekTo) })
+                lyrics = { song, pos -> app.celium.music.ui.player.LyricsCard(container.lyrics, song, pos, container.playback::seekTo, onFullScreen = { stack.add(Route.Lyrics) }) })
+            Route.Lyrics -> app.celium.music.ui.player.LyricsScreen(container.lyrics, container.playback, onClose = { stack.removeLast() })
             Route.Queue -> {
                 val cur = nowPlaying?.song
                 val liked by (cur?.let { library.isLiked(it.videoId) } ?: kotlinx.coroutines.flow.flowOf(false)).collectAsState(false)
@@ -307,6 +317,7 @@ private fun AppContent(container: AppContainer) {
                 contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
                 onShuffle = shuffle, onOpenList = { stack.add(Route.Songs(it)) },
             )
+        }
         }
         }
 
@@ -368,6 +379,22 @@ private fun AppContent(container: AppContainer) {
             null -> Unit
         }
         prompt?.let { p -> TextPrompt(p.title, p.initial, p.confirm, onConfirm = { p.onName(it); prompt = null }, onDismiss = { prompt = null }) }
+    }
+}
+
+/** What's on screen, for picking the transition direction. */
+private data class Nav(val route: Route, val depth: Int, val tab: Tab)
+
+private fun navTransition(from: Nav, to: Nav, still: Boolean): androidx.compose.animation.ContentTransform {
+    fun fade() = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+    if (still || from.tab != to.tab) return fade()
+    val spring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.9f, stiffness = 420f)
+    return when {
+        to.route == Route.Player || to.route == Route.Lyrics -> androidx.compose.animation.slideInVertically(spring) { it } togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200))
+        from.route == Route.Player || from.route == Route.Lyrics -> androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) togetherWith androidx.compose.animation.slideOutVertically(spring) { it }
+        to.depth > from.depth -> (androidx.compose.animation.slideInHorizontally(spring) { it / 3 } + androidx.compose.animation.fadeIn()) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))
+        to.depth < from.depth -> androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) togetherWith (androidx.compose.animation.slideOutHorizontally(spring) { it / 3 } + androidx.compose.animation.fadeOut())
+        else -> fade()
     }
 }
 
