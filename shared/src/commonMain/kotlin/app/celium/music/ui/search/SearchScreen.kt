@@ -175,6 +175,7 @@ fun SearchScreen(
     contentPadding: PaddingValues,
     onLongPress: ((MusicItem) -> Unit)? = null,
     browseTiles: List<MusicItem> = emptyList(),
+    moodCover: suspend (MusicItem.Mood) -> String? = { null },
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
@@ -213,7 +214,7 @@ fun SearchScreen(
                 item("browse_h") { BasicText("Browse genres", Modifier.padding(horizontal = Space.m, vertical = Space.s).semantics { heading() }, style = CeliumType.Headline.copy(fontSize = 20.sp)) }
                 items(browseTiles.withIndex().toList().chunked(2)) { pair ->
                     Row(Modifier.padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        pair.forEach { (i, m) -> BrowseTile(m, i, Modifier.weight(1f)) { onItem(m) } }
+                        pair.forEach { (i, m) -> BrowseTile(m, i, Modifier.weight(1f), moodCover) { onItem(m) } }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
@@ -331,11 +332,15 @@ private fun Rail(title: String, items: List<MusicItem>, onItem: (MusicItem) -> U
 
 /** Genre tile on the moodboard art, darkened at the bottom for the label. */
 @Composable
-private fun BrowseTile(mood: MusicItem, index: Int, modifier: Modifier, onClick: () -> Unit) {
-    val art = GENRE_ART[index % GENRE_ART.size]
+private fun BrowseTile(mood: MusicItem, index: Int, modifier: Modifier, moodCover: suspend (MusicItem.Mood) -> String?, onClick: () -> Unit) {
+    // A real cover from that genre (first playlist's art); the moodboard photo only while it loads.
+    var cover by androidx.compose.runtime.remember(mood.key) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    LaunchedEffect(mood.key) { (mood as? MusicItem.Mood)?.let { cover = moodCover(it) } }
     Box(modifier.height(96.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick)) {
-        androidx.compose.foundation.Image(
-            org.jetbrains.compose.resources.painterResource(art), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        val url = cover
+        if (url != null) app.celium.music.ui.components.GradedArt(url, Modifier.matchParentSize(), RoundedCornerShape(0.dp), sizePx = 300)
+        else androidx.compose.foundation.Image(
+            org.jetbrains.compose.resources.painterResource(GENRE_ART[index % GENRE_ART.size]), contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             colorFilter = app.celium.music.ui.components.ArtGrade, modifier = Modifier.matchParentSize().grain(),
         )
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent))))

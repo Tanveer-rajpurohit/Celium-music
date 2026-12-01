@@ -61,6 +61,7 @@ import app.celium.music.ui.theme.Space
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import app.celium.music.resources.app_icon
 import kotlin.random.Random
 
 /** App name shown in the UI. */
@@ -242,3 +243,7 @@ fun GradedArt(url: String?, modifier: Modifier = Modifier, shape: Shape = Rounde
         )
         overlay()
     }
+
+/** The app icon (for the desktop window). */
+@Composable
+fun appIconPainter(): androidx.compose.ui.graphics.painter.Painter = painterResource(app.celium.music.resources.Res.drawable.app_icon)

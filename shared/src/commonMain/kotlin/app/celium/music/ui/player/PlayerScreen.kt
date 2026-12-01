@@ -157,14 +157,6 @@ fun PlayerScreen(
                         Spacer(Modifier.weight(1f))
                         BasicText("-" + formatTime((duration - position).coerceAtLeast(0)), style = CeliumType.Mono)
                     }
-                    val st by playback.stream.collectAsStateWithLifecycle()
-                    st?.takeIf { it.videoId == now.song.videoId }?.let { s ->
-                        BasicText(
-                            if (s.client == "download") "DOWNLOADED · PLAYS OFFLINE"
-                            else "${s.mimeType.substringAfter("codecs=\"").substringBefore("\"").substringBefore('.').uppercase().ifBlank { "AUDIO" }} · ${s.bitrate / 1000} KBPS",
-                            Modifier.align(Alignment.CenterHorizontally).padding(top = Space.xs), style = CeliumType.Kicker.copy(fontSize = 10.sp),
-                        )
-                    }
                 }
                 when {
                     now.error != null -> BasicText(now.error, style = CeliumType.Body.copy(color = CeliumColors.Error))

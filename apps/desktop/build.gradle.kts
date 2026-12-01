@@ -34,6 +34,8 @@ compose.desktop {
             packageName = "Sona"
             packageVersion = providers.gradleProperty("VERSION").get()
             vendor = "Celium"
+            windows { iconFile.set(project.file("icons/sona.ico")); menuGroup = "Sona"; shortcut = true }
+            linux { iconFile.set(project.file("icons/sona.png")) }
         }
     }
 }

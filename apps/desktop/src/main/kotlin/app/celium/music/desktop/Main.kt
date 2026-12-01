@@ -51,6 +51,7 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = "Sona",
+            icon = app.celium.music.ui.components.appIconPainter(),
             state = rememberWindowState(width = 1280.dp, height = 820.dp),
             // Shortcuts (F054). onKeyEvent runs only if nothing focused used the key, so typing a space in search still works.
             onKeyEvent = { e -> e.type == KeyEventType.KeyDown && handleShortcut(e, container) },

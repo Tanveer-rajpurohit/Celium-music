@@ -271,6 +271,7 @@ private fun AppContent(container: AppContainer) {
                     viewModel { SearchViewModel(container.guestBrowse, container.settings) }, onItem = ::open,
                     contentPadding = content, onLongPress = longPress,
                     browseTiles = feedState.shelves.firstOrNull { it.kind == app.celium.music.sources.ytmusic.FeedKind.Moods }?.items.orEmpty().take(16),
+                    moodCover = container::moodCover,
                 )
             }
             Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { container.homeFeed.invalidate(); container.homeFeed.refresh() }, onToast = { showToast(it) },

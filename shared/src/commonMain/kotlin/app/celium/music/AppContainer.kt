@@ -210,6 +210,18 @@ class AppContainer(
         }?.takeIf { s -> s.artists.any { it.name.lowercase() == lead } || s.title.lowercase().contains(title.lowercase().take(12)) }
     }
 
+    private val moodCovers = mutableMapOf<String, String?>()
+
+    /** Cover for a genre/mood tile: the art of the first playlist in that genre (cached for the session). */
+    suspend fun moodCover(mood: app.celium.music.sources.ytmusic.MusicItem.Mood): String? {
+        if (mood.key in moodCovers) return moodCovers[mood.key]
+        val url = try {
+            guestBrowse.browse(mood.ref).shelves.flatMap { it.items }.firstNotNullOfOrNull { it.thumbnailUrl }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+        if (url != null) moodCovers[mood.key] = url
+        return url
+    }
+
     /**
      * "Not interested" (F086): never recommend this song (or this artist) again. Drops it from
      * upcoming suggestions and refreshes Home.

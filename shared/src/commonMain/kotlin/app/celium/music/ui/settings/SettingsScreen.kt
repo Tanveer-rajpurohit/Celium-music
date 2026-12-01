@@ -166,7 +166,7 @@ fun SettingsScreen(
                 heading("Quality")
                 item { Row("On Wi-Fi", wifi.label) { choose("Quality on Wi-Fi", AudioQuality.entries, { it.label }, wifi) { v -> wifi = v; scope.launch { c.settings.setQuality(false, v) } } } }
                 item { Row("On mobile data", mobile.label) { choose("Quality on mobile data", AudioQuality.entries, { it.label }, mobile) { v -> mobile = v; scope.launch { c.settings.setQuality(true, v) } } } }
-                item { Note("High plays the best stream YouTube Music offers a guest (usually Opus about 160 kbps). The player shows the format under the seek bar.") }
+                item { Note("High plays the best stream YouTube Music offers a guest.") }
                 heading("Playing")
                 item { Row("Speed", if (speed == 1f) "Normal" else "${speed}x") {
                     choose("Speed", listOf(0.5f, 0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 2f), { if (it == 1f) "Normal" else "${it}x" }, speed) { v ->

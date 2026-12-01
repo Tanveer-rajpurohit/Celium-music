@@ -108,7 +108,7 @@ data class Appearance(
     /** Lyrics text scale, 0.8–1.6. */
     val lyricsScale: Float = 1f,
     /** Breathing album art in the player. */
-    val breathingArt: Boolean = true,
+    val breathingArt: Boolean = false,
 )
 
 val LocalAppearance = staticCompositionLocalOf { Appearance() }
