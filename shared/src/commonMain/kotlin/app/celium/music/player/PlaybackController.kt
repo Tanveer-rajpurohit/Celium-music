@@ -66,6 +66,16 @@ class PlaybackController(
     var onPersist: ((PlayQueue, Long) -> Unit)? = null
     private var radioJob: Job? = null
 
+    /** Finds the official audio-track id for a music video (set by the app; null = play as is). */
+    var findAudioVersion: (suspend (MusicItem.Song) -> String?)? = null
+    private val audioVersions = mutableMapOf<String, String>()
+
+    private suspend fun audioVersionOf(song: MusicItem.Song): String {
+        audioVersions[song.videoId]?.let { return it }
+        val found = try { findAudioVersion?.invoke(song) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        return (found ?: song.videoId).also { audioVersions[song.videoId] = it }
+    }
+
     /** Re-orders autoplay candidates for the listener (set by the app; null = radio order). */
     var rankAutoplay: (suspend (seed: MusicItem.Song, candidates: List<MusicItem.Song>) -> List<MusicItem.Song>)? = null
     var autoplay: Boolean = true
@@ -364,7 +374,9 @@ class PlaybackController(
         pendingSeekMs = 0
         session.update { it.copy(resolving = true, error = null, restored = false) }
         playJob = scope.launch {
-            val stream = cache.get(entry.song.videoId) ?: when (val r = safeResolve(entry.song.videoId)) {
+            // Music-video versions: play the official audio track instead when one exists (F024).
+            val streamId = if (entry.song.isVideo) audioVersionOf(entry.song) else entry.song.videoId
+            val stream = cache.get(streamId) ?: when (val r = safeResolve(streamId)) {
                 is Resolved.Ok -> r.stream.also(cache::put)
                 is Resolved.Failed -> {
                     session.update { it.copy(resolving = false, error = r.message) }

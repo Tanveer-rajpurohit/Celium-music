@@ -56,7 +56,7 @@ fun main() {
             // Shortcuts (F054). onKeyEvent runs only if nothing focused used the key, so typing a space in search still works.
             onKeyEvent = { e -> e.type == KeyEventType.KeyDown && handleShortcut(e, container) },
         ) {
-            App(container)
+            App(container, DialogFilePorter())
         }
     }
 }

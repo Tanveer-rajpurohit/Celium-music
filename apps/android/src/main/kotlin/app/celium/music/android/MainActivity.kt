@@ -10,7 +10,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { App((application as CeliumApp).container) }
+        val files = ActivityFilePorter(this) // must register before the activity starts
+        setContent { App((application as CeliumApp).container, files) }
     }
 
     override fun onResume() {

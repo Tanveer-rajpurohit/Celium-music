@@ -60,7 +60,7 @@ private val REGIONS = listOf("" to "Device", "IN" to "India", "US" to "United St
 
 private enum class Page(val title: String, val icon: Icon) {
     Appearance("Appearance", Icon.Palette), Music("Your music", Icon.Sparkle), Playback("Playback", Icon.Play),
-    Lyrics("Lyrics", Icon.Lyrics), Connections("Connections", Icon.Radio), Storage("Storage & downloads", Icon.Download), About("About", Icon.Album),
+    Lyrics("Lyrics", Icon.Lyrics), Connections("Connections", Icon.Radio), Storage("Storage & backup", Icon.Download), About("About", Icon.Album),
 }
 
 /**
@@ -82,6 +82,8 @@ fun SettingsScreen(
     /** Asks for text (title, initial value) and returns it to the callback. */
     onPrompt: (String, String, (String) -> Unit) -> Unit = { _, _, _ -> },
     onEditLanguages: () -> Unit = {},
+    onExportBackup: (() -> Unit)? = null,
+    onImportBackup: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val look by c.appearance.state.collectAsState()
@@ -127,7 +129,7 @@ fun SettingsScreen(
                     Page.Playback to "${wifi.label.substringBefore(" (")} on Wi-Fi · ${if (speed == 1f) "Normal speed" else "${speed}x"}",
                     Page.Lyrics to "Text size ${(look.lyricsScale * 100).toInt()}% · LRCLIB, YouTube Music",
                     Page.Connections to (lbUser?.let { "ListenBrainz: $it" } ?: "ListenBrainz scrobbling"),
-                    Page.Storage to "Downloads use ${formatBytes(downloadBytes)}",
+                    Page.Storage to "Backup & restore · downloads use ${formatBytes(downloadBytes)}",
                     Page.About to "$APP_NAME ${c.appVersion}",
                 )
                 Page.entries.forEach { p -> item(p.name) { CategoryRow(p.icon, p.title, summary[p].orEmpty()) { page = p } } }
@@ -214,6 +216,10 @@ fun SettingsScreen(
                 item { Note("A song counts when you finish it or play at least half (up to 4 minutes). The token stays on this device.") }
             }
             Page.Storage -> {
+                heading("Backup")
+                onExportBackup?.let { item { Row("Export backup", "Likes, playlists, history and settings as one JSON file", onClick = it) } }
+                onImportBackup?.let { item { Row("Import backup", "Restore from a Sona backup file (merge or replace)", onClick = it) } }
+                item { Note("Use a backup to move to a new phone or to your PC. Tokens are never included.") }
                 heading("Downloads")
                 item { Row("Space used", formatBytes(downloadBytes)) {} }
                 item { Row("Delete all downloads", "Frees ${formatBytes(downloadBytes)}") { scope.launch { c.downloads.removeAll(); onToast("Downloads deleted") } } }

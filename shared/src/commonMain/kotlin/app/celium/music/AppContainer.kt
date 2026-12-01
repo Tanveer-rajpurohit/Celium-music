@@ -129,6 +129,9 @@ class AppContainer(
     /** Optional ListenBrainz scrobbling with the user's own token. */
     val listenBrainz by lazy { app.celium.music.data.ListenBrainz(imageHttp) { settings.listenBrainzToken() } }
 
+    /** Backup / restore of library and settings to a JSON file. */
+    val backup by lazy { app.celium.music.data.BackupManager(library, settings) { Clock.System.now().toEpochMilliseconds() } }
+
     /** Likes, local playlists and play history (no account needed). */
     val library = LibraryRepository(database, io) { Clock.System.now().toEpochMilliseconds() }
 
@@ -210,6 +213,22 @@ class AppContainer(
         }?.takeIf { s -> s.artists.any { it.name.lowercase() == lead } || s.title.lowercase().contains(title.lowercase().take(12)) }
     }
 
+    /**
+     * The audio-track (ATV) version of a music video: same lead artist, title that matches once
+     * "(Official Video)" and the like are removed, not a video, length within 20 s.
+     */
+    private suspend fun audioTrackFor(song: app.celium.music.sources.ytmusic.MusicItem.Song): String? {
+        val title = app.celium.music.sources.ytmusic.TitleCleaner.clean(song.title).lowercase()
+        val lead = song.artists.firstOrNull()?.name?.lowercase() ?: return null
+        val results = guestBrowse.search("$title $lead").shelves.flatMap { it.items }.filterIsInstance<app.celium.music.sources.ytmusic.MusicItem.Song>()
+        return results.firstOrNull { r ->
+            !r.isVideo && r.videoId != song.videoId &&
+                r.artists.any { it.name.lowercase() == lead } &&
+                app.celium.music.sources.ytmusic.TitleCleaner.clean(r.title).lowercase().let { it == title || it.startsWith(title) || title.startsWith(it) } &&
+                (song.durationSec?.let { a -> r.durationSec?.let { b -> kotlin.math.abs(a - b) <= 20 } } ?: true)
+        }?.videoId
+    }
+
     private val moodCovers = mutableMapOf<String, String?>()
 
     /** Cover for a genre/mood tile: the art of the first playlist in that genre (cached for the session). */
@@ -248,6 +267,7 @@ class AppContainer(
             appearance.load()
             homeFeed.startAutoRefresh()
             playback.autoplay = settings.autoplay()
+            playback.findAudioVersion = { song -> audioTrackFor(song) }
             playback.rankAutoplay = { _, candidates -> app.celium.music.recommend.FeedRanker.rankRadio(candidates, profile()) }
             playback.normalize = settings.normalize()
             audioPlayer.setSpeed(settings.speed())

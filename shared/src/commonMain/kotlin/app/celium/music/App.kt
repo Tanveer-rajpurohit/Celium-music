@@ -104,16 +104,16 @@ private data class Prompt(val title: String, val initial: String, val confirm: S
 /** Root of the app, shared by Android and desktop. Opens on Home. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) // BackHandler
 @Composable
-fun App(container: AppContainer) {
+fun App(container: AppContainer, files: app.celium.music.data.FilePorter? = null) {
     val look by container.appearance.state.collectAsState()
     val np by container.playback.nowPlaying.collectAsState()
     val art = app.celium.music.ui.color.rememberArtColors(np?.song?.thumbnailUrl)
-    CeliumTheme(appearance = look, artAccent = art?.let { app.celium.music.ui.components.glowFor(it.primary).mid }) { AppContent(container) }
+    CeliumTheme(appearance = look, artAccent = art?.let { app.celium.music.ui.components.glowFor(it.primary).mid }) { AppContent(container, files) }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) // BackHandler
 @Composable
-private fun AppContent(container: AppContainer) {
+private fun AppContent(container: AppContainer, files: app.celium.music.data.FilePorter?) {
     setSingletonImageLoaderFactory { ctx ->
         ImageLoader.Builder(ctx).components { add(KtorNetworkFetcherFactory(httpClient = { container.imageHttp })) }.crossfade(true).build()
     }
@@ -279,6 +279,31 @@ private fun AppContent(container: AppContainer) {
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
                 onMenu = { title, actions -> menu = Menu.Generic(title, actions) },
                 onPrompt = { title, initial, done -> prompt = Prompt(title, initial, "Save", done) },
+                onExportBackup = files?.let { porter -> {
+                    uiScope.launch {
+                        try {
+                            val text = container.backup.export()
+                            val where = porter.save("Sona-backup-${app.celium.music.ui.library.civilDate(kotlin.time.Clock.System.now().toEpochMilliseconds() / 86_400_000L)}.json", text)
+                            if (where != null) showToast("Backup saved: $where")
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { showToast("Couldn't save the backup. Check free storage and try again.") }
+                    }
+                } },
+                onImportBackup = files?.let { porter -> {
+                    uiScope.launch {
+                        val text = try { porter.open() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { showToast("Couldn't read that file."); null } ?: return@launch
+                        fun run(replace: Boolean) = uiScope.launch {
+                            try {
+                                val r = container.backup.import(text, replace)
+                                container.homeFeed.refresh()
+                                showToast("Restored ${r.liked} likes, ${r.playlists} playlists and ${r.plays} plays")
+                            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: IllegalArgumentException) { showToast(e.message ?: "That file isn't a Sona backup.") }
+                        }
+                        menu = Menu.Generic("Restore backup", listOf(
+                            app.celium.music.ui.components.SheetAction(app.celium.music.ui.components.Icon.Plus, "Merge with what's on this device") { run(false) },
+                            app.celium.music.ui.components.SheetAction(app.celium.music.ui.components.Icon.Trash, "Replace everything on this device", destructive = true) { run(true) },
+                        ))
+                    }
+                } },
                 onEditLanguages = { uiScope.launch { startLangs = container.settings.languages(container.region); stack.add(Route.EditLanguages) } })
             is Route.Songs -> app.celium.music.ui.home.SongListScreen(
                 route.list, content, onBack = { stack.removeLast() }, onPlay = play, onShuffle = shuffle, onMore = longPress, onSwipePlayNext = swipePlayNext,
