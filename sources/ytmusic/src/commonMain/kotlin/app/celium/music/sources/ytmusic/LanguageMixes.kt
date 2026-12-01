@@ -93,6 +93,12 @@ class LanguageMixes(
         return all.distinctBy { it.ref.browseId }.sortedByDescending { yearOf(it.subtitle) ?: 0 }.take(max)
     }
 
+    /** Songs of an artist we already have the page link for (no search needed). */
+    suspend fun songsOfArtist(a: MusicItem.Artist, max: Int = 6): List<MusicItem.Song> {
+        ids.put(a.title, a.ref.browseId)
+        return songsOf(a.title, max)
+    }
+
     /** Songs by artists related to [name] (for "Because you like {name}"). */
     suspend fun becauseYouLike(name: String, size: Int = 20): List<MusicItem.Song> {
         val others = related(name).take(4)

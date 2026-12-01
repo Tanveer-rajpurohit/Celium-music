@@ -156,11 +156,46 @@ class HomeFeed(
                 .filter { it.videoId !in seeds }.distinctBy { it.videoId }
         }
 
+        // Taste clusters → Daily Mixes, plus Discover Weekly and "More like" from related artists.
+        val taste = (topArtists + favourites).distinct().take(8)
+        val personal = async { withTimeoutOrNull(PERSONAL_TIMEOUT * 2) { personalMixes(taste, topArtists.getOrNull(1), plays, t) } ?: PersonalMixes() }
+
         val snap = guest.await()
         val base = snap?.shelves.orEmpty()
         // Nothing from YouTube Music: fail instead of building a page out of history alone.
         if (base.isEmpty()) return@coroutineScope emptyList()
-        compose(base, profile, plays, because.await(), anchor, releases.await(), daily.await(), t)
+        compose(base, profile, plays, because.await(), anchor, releases.await(), daily.await(), t, personal.await())
+    }
+
+    /** Daily Mixes (taste clusters), Discover Weekly and a second "More like" row. */
+    internal data class PersonalMixes(
+        val daily: List<Pair<String, List<MusicItem.Song>>> = emptyList(),
+        val discover: List<MusicItem.Song> = emptyList(),
+        val moreLike: Pair<String, List<MusicItem.Song>>? = null,
+    )
+
+    private suspend fun personalMixes(taste: List<String>, second: String?, plays: List<PlayRecord>, t: Long): PersonalMixes = coroutineScope {
+        if (taste.isEmpty()) return@coroutineScope PersonalMixes()
+        val relatedArtists = taste.map { a -> async { a to orEmpty { mixes.related(a) } } }.map { it.await() }.toMap()
+        val relatedNames = relatedArtists.mapValues { (_, list) -> list.map { it.title }.toSet() }
+        val clusters = TasteMixes.clusters(taste, relatedNames)
+        val tasteSet = taste.map { it.lowercase() }.toSet()
+        val daily = clusters.map { group ->
+            async {
+                val own = group.flatMap { orEmpty { mixes.songsOf(it, 8) } }
+                val near = group.flatMap { a -> relatedArtists[a].orEmpty().filter { it.title.lowercase() !in tasteSet }.take(2) }
+                    .distinctBy { it.ref.browseId }.flatMap { orEmpty { mixes.songsOfArtist(it, 4) } }
+                TasteMixes.subtitle(group) to (own + near).distinctBy { it.videoId }
+            }
+        }.map { it.await() }.filter { it.second.size >= 8 }
+        // Discover Weekly: related artists you don't play yet, songs you've never heard.
+        val played = plays.map { it.song.videoId }.toSet()
+        val fresh = relatedArtists.values.flatten().filter { it.title.lowercase() !in tasteSet }.distinctBy { it.ref.browseId }
+            .shuffled(kotlin.random.Random(TasteMixes.week(t))).take(8)
+        val discover = fresh.map { a -> async { orEmpty { mixes.songsOfArtist(a, 5) } } }.flatMap { it.await() }
+            .filter { it.videoId !in played }.distinctBy { it.videoId }
+        val moreLike = second?.let { s -> s to orEmpty { mixes.becauseYouLike(s) } }?.takeIf { it.second.size >= 6 }
+        PersonalMixes(daily, discover, moreLike)
     }
 
     /** Waits for every guest source to finish (or fail) and returns that final snapshot. */
@@ -193,6 +228,7 @@ class HomeFeed(
         releases: List<MusicItem.Album>,
         daily: List<MusicItem.Song>,
         t: Long,
+        mine: PersonalMixes = PersonalMixes(),
     ): List<FeedShelf> {
         fun songs(kind: FeedKind) = base.filter { it.kind == kind }.flatMap { it.items }.filterIsInstance<MusicItem.Song>()
         fun cands(list: List<MusicItem.Song>, src: Source) = list.mapIndexed { i, s -> Candidate(s, src, i, list.size) }
@@ -206,8 +242,14 @@ class HomeFeed(
         val out = mutableListOf<FeedShelf>()
         // Top picks: big mix cards (Home groups these kinds into one carousel).
         if (forYou.size >= 4) out += FeedShelf(FeedKind.ForYou, "Made for you", FeedRanker.rank(cands(forYou, Source.Favourite), profile, 24), id = "for_you")
-        if (daily.size >= 6) out += FeedShelf(FeedKind.DailyMix, "Your daily mix", FeedRanker.rankRadio(daily, profile).take(25), id = "daily")
-        if (because.size >= 4 && anchor != null) out += FeedShelf(FeedKind.BecauseYouLike, "Because you like $anchor", FeedRanker.rank(cands(because, Source.Related), profile, 20), id = "because")
+        mine.daily.forEachIndexed { i, (artists, songs) ->
+            // Familiar first in each mix, with related artists mixed through (Source weights decide).
+            out += FeedShelf(FeedKind.DailyMix, "Daily Mix ${i + 1}", FeedRanker.rank(cands(songs, Source.Favourite), profile, 30), id = "daily${i + 1}", subtitle = artists)
+        }
+        if (mine.daily.isEmpty() && daily.size >= 6) out += FeedShelf(FeedKind.DailyMix, "Your daily mix", FeedRanker.rankRadio(daily, profile).take(25), id = "daily")
+        if (mine.discover.size >= 8) out += FeedShelf(FeedKind.DiscoverWeekly, "Discover Weekly", FeedRanker.rank(cands(mine.discover, Source.Related), profile.copy(day = TasteMixes.week(t)), 30), id = "discover", subtitle = "New to you · refreshed every Monday")
+        if (because.size >= 4 && anchor != null) out += FeedShelf(FeedKind.BecauseYouLike, "More like $anchor", FeedRanker.rank(cands(because, Source.Related), profile, 20), id = "because")
+        mine.moreLike?.let { (name, songs) -> out += FeedShelf(FeedKind.BecauseYouLike, "More like $name", FeedRanker.rank(cands(songs, Source.Related), profile, 20), id = "because2") }
         langMixes.forEach { mix ->
             val ranked = FeedRanker.rank(cands(mix.items.filterIsInstance<MusicItem.Song>(), Source.LanguageMix), profile, 24)
             if (ranked.size >= 4) out += mix.copy(items = ranked)
@@ -228,7 +270,10 @@ class HomeFeed(
         quickOffset = 0
         if (quick.size >= 4) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", quick.take(QUICK_SHOWN), id = "quick")
 
-        if (releases.size >= 3) out += FeedShelf(FeedKind.NewFromArtists, "New from your artists", releases, id = "new_from")
+        TasteMixes.aroundThisHour(plays, localHourOf(t), ::localHourOf).takeIf { it.size >= 4 }?.let {
+            out += FeedShelf(FeedKind.TimeOfDay, TasteMixes.partOfDay(localHourOf(t)), it, id = "time_of_day")
+        }
+        if (releases.size >= 3) out += FeedShelf(FeedKind.NewFromArtists, "Release Radar", releases, id = "new_from")
         Recommender.onRepeat(plays, t).takeIf { it.size >= 3 }?.let { out += FeedShelf(FeedKind.OnRepeat, "On repeat", it, id = "on_repeat") }
 
         // The rest of the guest feed, in its own order (no hero: Top picks replace it).
@@ -237,7 +282,7 @@ class HomeFeed(
             val items = shelf.items.filter { it.key !in shown || shelf.kind == FeedKind.TopSongs }
             if (items.size >= 3) { out += shelf.copy(items = items); if (shelf.kind != FeedKind.TopSongs) shown += items.map { it.key } }
         }
-        Recommender.rediscover(plays, t).takeIf { it.size >= 3 }?.let { out += FeedShelf(FeedKind.Rediscover, "Rediscover", it, id = "rediscover") }
+        TasteMixes.forgotten(plays, t).takeIf { it.size >= 3 }?.let { out += FeedShelf(FeedKind.Rediscover, "Forgotten favourites", it, id = "rediscover") }
         return out
     }
 
@@ -260,7 +305,7 @@ class HomeFeed(
         private const val DAY = 86_400_000L
         private const val GUEST_TIMEOUT = 30_000L
         private const val RETRIES = 3
-        private val HISTORY_ONLY = setOf(FeedKind.RecentlyPlayed, FeedKind.OnRepeat, FeedKind.Rediscover)
+        private val HISTORY_ONLY = setOf(FeedKind.RecentlyPlayed, FeedKind.OnRepeat, FeedKind.Rediscover, FeedKind.TimeOfDay)
         private const val PERSONAL_TIMEOUT = 12_000L
         private const val STALE_MS = 10 * 60_000L
         private const val QUICK_POOL = 50
@@ -270,6 +315,6 @@ class HomeFeed(
         private val PERSONALISED = setOf(FeedKind.Hero, FeedKind.QuickPicks, FeedKind.ForYou, FeedKind.LanguageMix)
 
         /** Kinds shown as big mix cards in the "Top picks" carousel. */
-        val MIX_KINDS = setOf(FeedKind.ForYou, FeedKind.DailyMix, FeedKind.BecauseYouLike, FeedKind.LanguageMix)
+        val MIX_KINDS = setOf(FeedKind.ForYou, FeedKind.DailyMix, FeedKind.DiscoverWeekly, FeedKind.BecauseYouLike, FeedKind.LanguageMix)
     }
 }

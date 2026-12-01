@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class FeedKind { Hero, QuickPicks, ForYou, OnRepeat, Rediscover, LanguageMix, NewReleases, TopSongs, CuratedPlaylists, Moods, Charts, TopArtists, MusicVideos, RecentlyPlayed, NewFromArtists, BecauseYouLike, DailyMix }
+enum class FeedKind { Hero, QuickPicks, ForYou, OnRepeat, Rediscover, LanguageMix, NewReleases, TopSongs, CuratedPlaylists, Moods, Charts, TopArtists, MusicVideos, RecentlyPlayed, NewFromArtists, BecauseYouLike, DailyMix, DiscoverWeekly, TimeOfDay }
 
 @kotlinx.serialization.Serializable
 data class FeedShelf(
@@ -19,6 +19,8 @@ data class FeedShelf(
     val more: BrowseRef? = null,
     /** Stable id for lists (several LanguageMix shelves share a kind). */
     val id: String = kind.name,
+    /** Short line under the title (e.g. a Daily Mix's artists). */
+    val subtitle: String? = null,
 )
 
 /** One source page of the feed and whether it loaded. Errors are per source (F040). */

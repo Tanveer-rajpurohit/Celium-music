@@ -220,7 +220,7 @@ private fun MixCards(mixes: List<FeedShelf>, onPlayAll: (List<MusicItem.Song>) -
                 ) {
                     Column(Modifier.weight(1f)) {
                         BasicText(mix.title, style = CeliumType.Headline.copy(fontSize = 19.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText("${songs.size} Tracks", style = CeliumType.Caption)
+                        BasicText(mix.subtitle?.let { "$it · ${songs.size} tracks" } ?: "${songs.size} Tracks", style = CeliumType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     LimePill("Play") { onPlayAll(songs) }
                     Spacer(Modifier.width(Space.s))
