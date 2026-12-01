@@ -43,7 +43,7 @@ import app.celium.music.ui.theme.Radius
 import app.celium.music.ui.theme.Size
 import app.celium.music.ui.theme.Space
 
-private enum class LibraryTab(val label: String) { Playlists("Playlists"), Liked("Liked songs"), History("History") }
+private enum class LibraryTab(val label: String) { Playlists("Playlists"), Liked("Liked songs"), Downloads("Downloads"), History("History") }
 
 /** Library (F079–F083): local playlists, liked songs and history, no account needed. */
 @Composable
@@ -61,6 +61,9 @@ fun LibraryScreen(
     onShuffle: (List<MusicItem.Song>) -> Unit = {},
     onImport: () -> Unit = {},
     onOpenStats: () -> Unit = {},
+    downloads: List<MusicItem.Song> = emptyList(),
+    downloading: List<app.celium.music.data.DownloadProgress> = emptyList(),
+    onRemoveDownload: (MusicItem.Song) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(LibraryTab.Playlists) }
     val playlists by library.playlists.collectAsState(emptyList())
@@ -115,6 +118,24 @@ fun LibraryScreen(
                 items(liked, key = { "l" + it.videoId }) { s ->
                     Row(Modifier.padding(horizontal = Space.m)) {
                         SongRow(s, { onPlay(liked, liked.indexOf(s)) }, onLongPress = onLongPress, onSwipeRight = onSwipePlayNext, onSwipeLeft = { onUnlike(s) }, leftLabel = "Unlike")
+                    }
+                }
+            }
+            LibraryTab.Downloads -> {
+                if (downloads.isEmpty() && downloading.isEmpty()) item { Empty("Nothing downloaded yet. Tap ⋮ on a song, or the download button on a playlist or album. Downloads play offline.") }
+                if (downloading.isNotEmpty()) item { BasicText("Downloading ${downloading.size}", Modifier.padding(horizontal = Space.m, vertical = Space.s), style = CeliumType.Caption) }
+                items(downloading, key = { "d" + it.song.videoId }) { d ->
+                    Row(Modifier.padding(horizontal = Space.m)) {
+                        SongRow(d.song, {}, trailing = { BasicText(d.fraction?.let { "${(it * 100).toInt()}%" } ?: "Waiting", Modifier.padding(end = Space.s), style = CeliumType.Caption.copy(color = CeliumColors.Accent)) })
+                    }
+                }
+                if (downloads.isNotEmpty()) item { Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                    ActionButton("Play", Modifier.weight(1f), icon = app.celium.music.ui.components.Icon.Play, primary = true) { onPlay(downloads, 0) }
+                    ActionButton("Shuffle", Modifier.weight(1f), icon = app.celium.music.ui.components.Icon.Shuffle) { onShuffle(downloads) }
+                } }
+                items(downloads, key = { "o" + it.videoId }) { s ->
+                    Row(Modifier.padding(horizontal = Space.m)) {
+                        SongRow(s, { onPlay(downloads, downloads.indexOf(s)) }, onLongPress = onLongPress, onSwipeLeft = { onRemoveDownload(s) }, leftLabel = "Delete")
                     }
                 }
             }

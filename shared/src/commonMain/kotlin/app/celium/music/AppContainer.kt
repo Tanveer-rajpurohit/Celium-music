@@ -192,6 +192,8 @@ class AppContainer(
             playback.autoplay = settings.autoplay()
             playback.rankAutoplay = { _, candidates -> app.celium.music.recommend.FeedRanker.rankRadio(candidates, profile()) }
             playback.normalize = settings.normalize()
+            audioPlayer.setSpeed(settings.speed())
+            audioPlayer.setSkipSilence(settings.skipSilence())
             runCatching { queueStore.load() }.getOrNull()?.let { playback.restore(it.queue, it.positionMs) }
             playback.onPersist = { q, pos -> scope.launch { runCatching { queueStore.save(q, pos) } } }
             playback.onClear = { scope.launch { runCatching { queueStore.clear() } } }

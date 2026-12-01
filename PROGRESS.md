@@ -3,8 +3,15 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Current build: **0.9.0** (versionCode 9), app name **Sona**. Phone checklist: `docs/TESTING-0.9.0.md`.
+- Current build: **0.10.0** (versionCode 11), app name **Sona**. Phone checklist: `docs/TESTING-0.10.0.md`.
 - Feature counts: see `features.json` (partial = verified on desktop/unit tests, phone pending).
+
+---
+
+## 2026-12-01: Session 3 (continued: APK 0.10.0)
+**Done:** Mira welcome; feed guard (no history-only pages, retries, last good pages; HomeFeedTest); no feed cache, skeleton until fresh; 50-song Quick picks pool rotating each Home visit; 10-minute background rebuild; orbit animation without recomposition; bottom bar merges with the mini player on scroll; tap tab to top; speed + skip silence; stream format line; downloads (schema v5, ranged guest downloads, local playback, Library tab, buttons, storage settings); Android widget; minimal Celium-style Settings.
+
+**Not done:** crossfade (needs a second player), more lyrics providers, YouTube/Spotify account sync, Spotify import, scrobbling, equaliser, Drive backup. Lossless stays excluded (SPEC §9).
 
 ---
 

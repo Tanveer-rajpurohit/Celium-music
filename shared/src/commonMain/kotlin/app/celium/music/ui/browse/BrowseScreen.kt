@@ -116,6 +116,7 @@ fun BrowseScreen(
     onSwipePlayNext: ((MusicItem) -> Unit)? = null,
     onShuffle: (List<MusicItem.Song>) -> Unit = {},
     onOpenList: (SongList) -> Unit = {},
+    onDownloadAll: (List<MusicItem.Song>) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val page = state.page
@@ -131,6 +132,7 @@ fun BrowseScreen(
                 page?.title ?: state.title, page?.subtitle, listOfNotNull(page?.thumbnailUrl),
                 onPlay = if (listSongs.isEmpty()) null else ({ onPlayAll(listSongs, 0) }),
                 onShuffle = if (listSongs.isEmpty()) null else ({ onShuffle(listSongs) }),
+                onDownload = if (listSongs.isEmpty()) null else ({ onDownloadAll(listSongs) }),
             )
         }
         if (state.loading) item { BasicText("Loading…", Modifier.padding(Space.m), style = CeliumType.Caption) }

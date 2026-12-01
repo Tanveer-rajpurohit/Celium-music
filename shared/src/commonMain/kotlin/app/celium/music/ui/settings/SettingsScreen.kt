@@ -1,61 +1,56 @@
 package app.celium.music.ui.settings
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.celium.music.AppContainer
 import app.celium.music.data.AudioQuality
 import app.celium.music.sources.ytmusic.Languages
-import app.celium.music.ui.components.ActionButton
-import app.celium.music.ui.components.ButtonStyle
+import app.celium.music.ui.components.APP_NAME
+import app.celium.music.ui.components.CeliumSwitch
 import app.celium.music.ui.components.Icon
 import app.celium.music.ui.components.LineIcon
-import app.celium.music.ui.components.SwitchRow
+import app.celium.music.ui.components.ScreenTitle
+import app.celium.music.ui.components.SheetAction
 import app.celium.music.ui.components.TopBar
-import app.celium.music.ui.components.glassCard
 import app.celium.music.ui.theme.AccentChoice
 import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
 import app.celium.music.ui.theme.FontChoice
 import app.celium.music.ui.theme.GlassLevel
 import app.celium.music.ui.theme.PlayerBackground
-import app.celium.music.ui.theme.Radius
 import app.celium.music.ui.theme.Space
 import app.celium.music.ui.theme.ThemeMode
 import kotlinx.coroutines.launch
@@ -63,11 +58,17 @@ import kotlinx.coroutines.launch
 /** Regions offered for charts (F033). "" = follow the device. */
 private val REGIONS = listOf("" to "Device", "IN" to "India", "US" to "United States", "GB" to "United Kingdom", "PK" to "Pakistan", "CA" to "Canada", "AU" to "Australia", "AE" to "UAE", "DE" to "Germany", "BR" to "Brazil", "MX" to "Mexico", "KR" to "South Korea", "JP" to "Japan")
 
+private enum class Page(val title: String, val icon: Icon) {
+    Appearance("Appearance", Icon.Palette), Music("Your music", Icon.Sparkle), Playback("Playback", Icon.Play),
+    Lyrics("Lyrics", Icon.Lyrics), Storage("Storage & downloads", Icon.Download), About("About", Icon.Album),
+}
+
 /**
- * Settings (F114). Appearance changes apply instantly and are saved; every option changes
- * behaviour (no placeholders).
+ * Settings (F114), minimal (reference: Celium / Mihon): a list of categories with a one-line
+ * summary, each opening a page of plain rows. Choices open the app's bottom sheet ([onMenu]).
+ * Every option changes behaviour; appearance applies instantly.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun SettingsScreen(
     c: AppContainer,
@@ -77,143 +78,184 @@ fun SettingsScreen(
     onToast: (String) -> Unit,
     onEditArtists: () -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
+    onMenu: (String, List<SheetAction>) -> Unit = { _, _ -> },
 ) {
     val scope = rememberCoroutineScope()
     val look by c.appearance.state.collectAsState()
-    val langs = remember { mutableStateListOf<String>() }
+    var page by rememberSaveable { mutableStateOf<Page?>(null) }
+    var langs by remember { mutableStateOf<List<String>>(emptyList()) }
     var region by remember { mutableStateOf("") }
     var wifi by remember { mutableStateOf(AudioQuality.High) }
     var mobile by remember { mutableStateOf(AudioQuality.Normal) }
     var normalize by remember { mutableStateOf(true) }
     var autoplay by remember { mutableStateOf(true) }
+    var speed by remember { mutableStateOf(1f) }
+    var skipSilence by remember { mutableStateOf(false) }
     var favs by remember { mutableStateOf<List<String>>(emptyList()) }
     var showLicense by remember { mutableStateOf(false) }
+    val downloadBytes by c.downloads.totalBytes.collectAsState(0L)
     LaunchedEffect(Unit) {
-        langs.clear(); langs.addAll(c.settings.languages(c.region).map { it.code })
+        langs = c.settings.languages(c.region).map { it.code }
         region = c.settings.regionOverride().orEmpty()
         wifi = c.settings.quality(metered = false); mobile = c.settings.quality(metered = true)
         normalize = c.settings.normalize(); autoplay = c.settings.autoplay()
+        speed = c.settings.speed(); skipSilence = c.settings.skipSilence()
         favs = c.settings.favouriteArtists()
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.m)) {
-        item { TopBar(onBack) }
-        item { app.celium.music.ui.components.ScreenTitle("Settings", Modifier.padding(horizontal = Space.m)) }
+    BackHandler(enabled = page != null) { page = null }
 
-        item { Section(Icon.Palette, "Appearance") {
-            Label("Theme")
-            Chips(ThemeMode.entries, look.theme, { it.label }) { v -> c.appearance.update { it.copy(theme = v) } }
-            Label("Accent colour")
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                AccentChoice.entries.forEach { a ->
-                    Swatch(Color(a.argb), a.label, on = !look.dynamicAccent && look.accent == a) { c.appearance.update { it.copy(accent = a, dynamicAccent = false) } }
-                }
+    fun <T> choose(title: String, options: List<T>, label: (T) -> String, current: T, onPick: (T) -> Unit) =
+        onMenu(title, options.map { o -> SheetAction(if (o == current) Icon.Check else Icon.ChevronRight, label(o)) { onPick(o) } })
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+        item { TopBar(onBack = { if (page != null) page = null else onBack() }) }
+        item { ScreenTitle(page?.title ?: "Settings", Modifier.padding(horizontal = Space.m, vertical = Space.s)) }
+        when (page) {
+            null -> {
+                val summary = mapOf(
+                    Page.Appearance to "${look.theme.label} · ${if (look.dynamicAccent) "Album colours" else look.accent.label} · ${look.font.label}",
+                    Page.Music to "${langs.mapNotNull(Languages::byCode).joinToString { it.label }}${if (favs.isNotEmpty()) " · ${favs.size} artists" else ""}",
+                    Page.Playback to "${wifi.label.substringBefore(" (")} on Wi-Fi · ${if (speed == 1f) "Normal speed" else "${speed}x"}",
+                    Page.Lyrics to "Text size ${(look.lyricsScale * 100).toInt()}% · LRCLIB",
+                    Page.Storage to "Downloads use ${formatBytes(downloadBytes)}",
+                    Page.About to "$APP_NAME ${c.appVersion}",
+                )
+                Page.entries.forEach { p -> item(p.name) { CategoryRow(p.icon, p.title, summary[p].orEmpty()) { page = p } } }
             }
-            SwitchRow("Match album art", look.dynamicAccent, "Accent takes the colour of the song that's playing") { v -> c.appearance.update { it.copy(dynamicAccent = v) } }
-            Label("Glass")
-            Chips(GlassLevel.entries, look.glass, { it.label }) { v -> c.appearance.update { it.copy(glass = v) } }
-            Label("Player background")
-            Chips(PlayerBackground.entries, look.playerBackground, { it.label }) { v -> c.appearance.update { it.copy(playerBackground = v) } }
-            Label("Headings font")
-            Chips(FontChoice.entries, look.font, { it.label }) { v -> c.appearance.update { it.copy(font = v) } }
-            Label("Lyrics size")
-            Chips(listOf(0.8f, 1f, 1.2f, 1.4f, 1.6f), look.lyricsScale, { "${(it * 100).toInt()}%" }) { v -> c.appearance.update { it.copy(lyricsScale = v) } }
-            SwitchRow("Film grain", look.grain, "Subtle texture over the background") { v -> c.appearance.update { it.copy(grain = v) } }
-            SwitchRow("Breathing album art", look.breathingArt, "Art gently pulses while music plays") { v -> c.appearance.update { it.copy(breathingArt = v) } }
-            SwitchRow("Swipe actions on songs", look.swipeActions, "Swipe right to play next, left to remove") { v -> c.appearance.update { it.copy(swipeActions = v) } }
-            SwitchRow("Reduce motion", look.reduceMotion, "Fewer animations") { v -> c.appearance.update { it.copy(reduceMotion = v) } }
-        } }
-
-        item { Section(Icon.Sparkle, "Your music") {
-            Label("Languages")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                Languages.ALL.forEach { l -> Chip(l.native, l.code in langs) { if (l.code in langs) { if (langs.size > 1) langs.remove(l.code) } else langs.add(l.code) } }
-            }
-            ActionButton("Save languages", icon = Icon.Check) { scope.launch { c.settings.setLanguages(langs.toList()); onFeedChanged(); onToast("Languages saved. Home is refreshing.") } }
-            Label("Favourite artists")
-            BasicText(if (favs.isEmpty()) "None picked yet." else favs.joinToString(", "), style = CeliumType.Body)
-            ActionButton("Change artists", icon = Icon.Person, onClick = onEditArtists)
-        } }
-
-        item { Section(Icon.Radio, "Region") {
-            BasicText("Used for charts and new releases.", style = CeliumType.Caption)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                REGIONS.forEach { (code, name) -> Chip(name, region == code) {
-                    region = code
-                    scope.launch { c.settings.setRegion(code.ifEmpty { null }); c.applyRegion(); onFeedChanged(); onToast("Region: $name") }
+            Page.Appearance -> {
+                heading("Look")
+                item { Row("Theme", look.theme.label) { choose("Theme", ThemeMode.entries, { it.label }, look.theme) { v -> c.appearance.update { it.copy(theme = v) } } } }
+                item { Row("Accent colour", if (look.dynamicAccent) "From album art" else look.accent.label) {
+                    onMenu("Accent colour", listOf(SheetAction(if (look.dynamicAccent) Icon.Check else Icon.Sparkle, "From album art") { c.appearance.update { it.copy(dynamicAccent = true) } }) +
+                        AccentChoice.entries.map { a -> SheetAction(if (!look.dynamicAccent && a == look.accent) Icon.Check else Icon.Palette, a.label) { c.appearance.update { it.copy(accent = a, dynamicAccent = false) } } })
                 } }
+                item { Row("Headings font", look.font.label) { choose("Headings font", FontChoice.entries, { it.label }, look.font) { v -> c.appearance.update { it.copy(font = v) } } } }
+                heading("Surfaces")
+                item { Row("Glass", look.glass.label) { choose("Glass", GlassLevel.entries, { it.label }, look.glass) { v -> c.appearance.update { it.copy(glass = v) } } } }
+                item { Row("Player background", look.playerBackground.label) { choose("Player background", PlayerBackground.entries, { it.label }, look.playerBackground) { v -> c.appearance.update { it.copy(playerBackground = v) } } } }
+                item { Toggle("Film grain", "Subtle texture over the background", look.grain) { v -> c.appearance.update { it.copy(grain = v) } } }
+                heading("Motion")
+                item { Toggle("Breathing album art", "Art gently pulses while music plays", look.breathingArt) { v -> c.appearance.update { it.copy(breathingArt = v) } } }
+                item { Toggle("Swipe actions on songs", "Right: play next · Left: remove", look.swipeActions) { v -> c.appearance.update { it.copy(swipeActions = v) } } }
+                item { Toggle("Reduce motion", "Fewer animations, still planets", look.reduceMotion) { v -> c.appearance.update { it.copy(reduceMotion = v) } } }
             }
-        } }
-
-        item { Section(Icon.Play, "Playback") {
-            Label("Wi-Fi quality")
-            Chips(AudioQuality.entries, wifi, { it.label.substringBefore(" (") }) { v -> wifi = v; scope.launch { c.settings.setQuality(false, v) } }
-            Label("Mobile data quality")
-            Chips(AudioQuality.entries, mobile, { it.label.substringBefore(" (") }) { v -> mobile = v; scope.launch { c.settings.setQuality(true, v) } }
-            BasicText("High = best available · Normal ≈ 128 kbps · Data saver ≈ 64 kbps. Applies from the next song.", style = CeliumType.Caption)
-            SwitchRow("Even out volume", normalize, "Songs play at a similar loudness") { v -> normalize = v; c.playback.normalize = v; scope.launch { c.settings.setNormalize(v) } }
-            SwitchRow("Autoplay similar songs", autoplay, "Keep playing when the queue ends") { v -> autoplay = v; c.playback.autoplay = v; scope.launch { c.settings.setAutoplay(v) } }
-        } }
-
-        item { Section(Icon.Trash, "Storage") {
-            ActionButton("Clear listening history", icon = Icon.Timer) { scope.launch { c.library.clearHistory(); onToast("History cleared") } }
-            ActionButton("Clear search history", icon = Icon.Search) { scope.launch { c.settings.clearRecentSearches(); onToast("Search history cleared") } }
-            ActionButton("Reset \"Not interested\"", icon = Icon.Close) { scope.launch { c.settings.clearNotInterested(); onToast("Hidden songs and artists can be suggested again") } }
-        } }
-
-        item { Section(Icon.Album, "About") {
-            BasicText("${app.celium.music.ui.components.APP_NAME} ${c.appVersion}", style = CeliumType.Body)
-            BasicText("Plays YouTube Music as a guest; your account is never used for playback. Not affiliated with Google or YouTube.", style = CeliumType.Caption)
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                ActionButton(if (showLicense) "Hide licenses" else "Licenses", style = ButtonStyle.Glass) { showLicense = !showLicense }
-                onOpenDiagnostics?.let { ActionButton("Diagnostics", style = ButtonStyle.Glass, onClick = it) }
+            Page.Music -> {
+                heading("Taste")
+                item { Row("Languages", langs.mapNotNull(Languages::byCode).joinToString { it.label }) {
+                    onMenu("Languages (tap to add or remove)", Languages.ALL.map { l ->
+                        SheetAction(if (l.code in langs) Icon.Check else Icon.Plus, "${l.label} · ${l.native}") {
+                            val next = if (l.code in langs) (langs - l.code).ifEmpty { langs } else langs + l.code
+                            langs = next
+                            scope.launch { c.settings.setLanguages(next); onFeedChanged(); onToast("Languages saved. Home is refreshing.") }
+                        }
+                    })
+                } }
+                item { Row("Favourite artists", if (favs.isEmpty()) "None picked yet" else favs.take(4).joinToString() + if (favs.size > 4) " +${favs.size - 4}" else "", onClick = onEditArtists) }
+                item { Row("Region", REGIONS.firstOrNull { it.first == region }?.second ?: "Device") {
+                    choose("Region for charts", REGIONS, { it.second }, REGIONS.firstOrNull { it.first == region } ?: REGIONS.first()) { (code, name) ->
+                        region = code
+                        scope.launch { c.settings.setRegion(code.ifEmpty { null }); c.applyRegion(); onFeedChanged(); onToast("Region: $name") }
+                    }
+                } }
+                heading("Suggestions")
+                item { Row("Reset \"Not interested\"", "Hidden songs and artists can be suggested again") { scope.launch { c.settings.clearNotInterested(); onToast("Done. Hidden songs can come back.") } } }
             }
-            if (showLicense) BasicText(LICENSES, style = CeliumType.Caption)
-        } }
+            Page.Playback -> {
+                heading("Quality")
+                item { Row("On Wi-Fi", wifi.label) { choose("Quality on Wi-Fi", AudioQuality.entries, { it.label }, wifi) { v -> wifi = v; scope.launch { c.settings.setQuality(false, v) } } } }
+                item { Row("On mobile data", mobile.label) { choose("Quality on mobile data", AudioQuality.entries, { it.label }, mobile) { v -> mobile = v; scope.launch { c.settings.setQuality(true, v) } } } }
+                item { Note("High plays the best stream YouTube Music offers a guest (usually Opus about 160 kbps). The player shows the format under the seek bar.") }
+                heading("Playing")
+                item { Row("Speed", if (speed == 1f) "Normal" else "${speed}x") {
+                    choose("Speed", listOf(0.5f, 0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 2f), { if (it == 1f) "Normal" else "${it}x" }, speed) { v ->
+                        speed = v; c.audioPlayer.setSpeed(v); scope.launch { c.settings.setSpeed(v) }
+                    }
+                } }
+                item { Toggle("Skip silence", "Cuts quiet gaps in songs", skipSilence) { v -> skipSilence = v; c.audioPlayer.setSkipSilence(v); scope.launch { c.settings.setSkipSilence(v) } } }
+                item { Toggle("Even out volume", "Songs play at a similar loudness", normalize) { v -> normalize = v; c.playback.normalize = v; scope.launch { c.settings.setNormalize(v) } } }
+                item { Toggle("Autoplay similar songs", "Keep playing when the queue ends", autoplay) { v -> autoplay = v; c.playback.autoplay = v; scope.launch { c.settings.setAutoplay(v) } } }
+            }
+            Page.Lyrics -> {
+                heading("Display")
+                item { Row("Text size", "${(look.lyricsScale * 100).toInt()}%") {
+                    choose("Lyrics text size", listOf(0.8f, 1f, 1.2f, 1.4f, 1.6f), { "${(it * 100).toInt()}%" }, look.lyricsScale) { v -> c.appearance.update { it.copy(lyricsScale = v) } }
+                } }
+                item { Note("Synced lyrics come from LRCLIB. Tap a line to jump there; Full screen follows the song.") }
+            }
+            Page.Storage -> {
+                heading("Downloads")
+                item { Row("Space used", formatBytes(downloadBytes)) {} }
+                item { Row("Delete all downloads", "Frees ${formatBytes(downloadBytes)}") { scope.launch { c.downloads.removeAll(); onToast("Downloads deleted") } } }
+                heading("History")
+                item { Row("Clear listening history", "Resets Recently played and your stats") { scope.launch { c.library.clearHistory(); onToast("History cleared") } } }
+                item { Row("Clear search history", null) { scope.launch { c.settings.clearRecentSearches(); onToast("Search history cleared") } } }
+            }
+            Page.About -> {
+                item { Note("$APP_NAME ${c.appVersion}. Plays YouTube Music as a guest; your account is never used for playback. Not affiliated with Google or YouTube.") }
+                item { Row(if (showLicense) "Hide licenses" else "Licenses", "GPL-3.0 and third-party credits") { showLicense = !showLicense } }
+                if (showLicense) item { Note(LICENSES) }
+                onOpenDiagnostics?.let { open -> item { Row("Diagnostics", "Network and playback checks", onClick = open) } }
+            }
+        }
     }
 }
 
+private fun LazyListScope.heading(text: String) = item("h:$text") {
+    BasicText(text.uppercase(), Modifier.padding(start = Space.l, end = Space.l, top = Space.l, bottom = Space.xs).semantics { heading() }, style = CeliumType.Kicker.copy(color = CeliumColors.Accent))
+}
+
+/** Category on the main page: outlined icon, title, summary of current values, chevron. */
 @Composable
-private fun Section(icon: Icon, title: String, content: @Composable () -> Unit) = Column(
-    Modifier.padding(horizontal = Space.m).fillMaxWidth().then(Modifier.glassCard()).padding(Space.m),
-    verticalArrangement = Arrangement.spacedBy(Space.s),
+private fun CategoryRow(icon: Icon, title: String, summary: String, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = Space.l, vertical = Space.m),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(CeliumColors.Accent), contentAlignment = Alignment.Center) { LineIcon(icon, size = 16.dp, color = CeliumColors.OnAccent) }
-        BasicText(title, Modifier.semantics { heading() }, style = CeliumType.Title)
+    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) { LineIcon(icon, size = 20.dp) }
+    Column(Modifier.padding(start = Space.m).weight(1f)) {
+        BasicText(title, style = CeliumType.Headline)
+        BasicText(summary, style = CeliumType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    content()
+    LineIcon(Icon.ChevronRight, size = 18.dp, color = CeliumColors.TextSecondary)
+}
+
+/** A plain row: title, current value / hint underneath. */
+@Composable
+private fun Row(title: String, value: String?, onClick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = Space.l, vertical = Space.s + 2.dp),
+    verticalArrangement = Arrangement.Center,
+) {
+    BasicText(title, style = CeliumType.Body)
+    value?.takeIf { it.isNotBlank() }?.let { BasicText(it, style = CeliumType.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
-private fun Label(text: String) = BasicText(text, Modifier.padding(top = Space.s), style = CeliumType.Caption)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> Chips(options: List<T>, current: T, label: (T) -> String, onPick: (T) -> Unit) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-        options.forEach { o -> Chip(label(o), o == current) { onPick(o) } }
+private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) = androidx.compose.foundation.layout.Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.heightIn(min = 56.dp).padding(horizontal = Space.l, vertical = Space.s),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f).padding(end = Space.m)) {
+        BasicText(title, style = CeliumType.Body)
+        BasicText(hint, style = CeliumType.Caption)
     }
+    CeliumSwitch(checked)
+}
 
 @Composable
-private fun Chip(label: String, on: Boolean, onClick: () -> Unit) =
-    ActionButton(label, icon = if (on) Icon.Check else null, style = if (on) ButtonStyle.Accent else ButtonStyle.Glass, onClick = onClick)
+private fun Note(text: String) = BasicText(text, Modifier.padding(horizontal = Space.l, vertical = Space.s), style = CeliumType.Caption)
 
-/** Colour dot; the picked one grows a ring. */
-@Composable
-private fun Swatch(color: Color, label: String, on: Boolean, onClick: () -> Unit) {
-    val ring by animateDpAsState(if (on) 3.dp else 0.dp, spring(dampingRatio = 0.5f, stiffness = 500f))
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).border(ring, CeliumColors.TextPrimary, CircleShape).padding(5.dp).clip(CircleShape).background(color)
-            .clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on; contentDescription = label },
-    )
+private fun formatBytes(b: Long): String = when {
+    b >= 1_073_741_824L -> "${(b / 107_374_182L) / 10.0} GB"
+    b >= 1_048_576L -> "${b / 1_048_576L} MB"
+    b > 0 -> "${b / 1024L} KB"
+    else -> "nothing"
 }
 
 private val LICENSES = """
-Celium Music is free software under the GNU General Public License v3.0.
+$APP_NAME is free software under the GNU General Public License v3.0.
 
 Built with code and ideas from: Echo Music and Metrolist (GPL-3.0), Echo by brahmkshatriya (Unabandon Public License), NewPipeExtractor (GPL-3.0).
 Libraries: Kotlin, kotlinx.coroutines, kotlinx.serialization, Compose Multiplatform, Ktor, Coil, SQLDelight, AndroidX Media3, Kyant Backdrop (Apache-2.0).
-Fonts: Space Grotesk, Inter and Jersey 10 (SIL Open Font License 1.1).
+Fonts: Space Grotesk, Inter and Jersey 10 (SIL Open Font License 1.1). Pixel art and photos supplied for this app.
 Lyrics: LRCLIB. Music: YouTube Music, accessed as a guest.
 Full texts: LICENSE and CREDITS.md in the source repository.
 """.trim()

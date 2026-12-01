@@ -45,6 +45,11 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
     suspend fun addNotInterested(key: String) = put(NOT_INTERESTED, (notInterested() + key).joinToString("\n"))
     suspend fun clearNotInterested() = put(NOT_INTERESTED, "")
 
+    suspend fun speed(): Float = get(SPEED)?.toFloatOrNull()?.coerceIn(0.5f, 2f) ?: 1f
+    suspend fun setSpeed(v: Float) = put(SPEED, v.toString())
+    suspend fun skipSilence(): Boolean = get(SKIP_SILENCE) == "true"
+    suspend fun setSkipSilence(on: Boolean) = put(SKIP_SILENCE, on.toString())
+
     suspend fun regionOverride(): String? = get(REGION)
     suspend fun setRegion(code: String?) = put(REGION, code.orEmpty())
 
@@ -76,5 +81,7 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
         const val NORMALIZE = "normalize"
         const val AUTOPLAY = "autoplay"
         const val NOT_INTERESTED = "not_interested"
+        const val SPEED = "speed"
+        const val SKIP_SILENCE = "skip_silence"
     }
 }

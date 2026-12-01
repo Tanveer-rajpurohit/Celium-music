@@ -41,6 +41,7 @@ fun PlaylistScreen(
     onMenu: (String, List<SheetAction>) -> Unit,
     onSwipePlayNext: (MusicItem) -> Unit,
     onShuffle: (List<MusicItem.Song>) -> Unit = {},
+    onDownloadAll: (List<MusicItem.Song>) -> Unit = {},
 ) {
     val title by library.playlistTitle(playlistId).collectAsState(null)
     val tracks by library.tracks(playlistId).collectAsState(emptyList())
@@ -59,6 +60,7 @@ fun PlaylistScreen(
                 name, "${tracks.size} ${if (tracks.size == 1) "song" else "songs"}", tracks.mapNotNull { it.thumbnailUrl }.distinct(),
                 onPlay = if (tracks.isEmpty()) null else ({ onPlay(tracks, 0) }),
                 onShuffle = if (tracks.isEmpty()) null else ({ onShuffle(tracks) }),
+                onDownload = if (tracks.isEmpty()) null else ({ onDownloadAll(tracks) }),
             )
         }
         if (tracks.isEmpty()) item {

@@ -52,6 +52,7 @@ fun ListHeader(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     coverSize: Dp = 232.dp,
+    onDownload: (() -> Unit)? = null,
 ) = Column(Modifier.fillMaxWidth().padding(horizontal = Space.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s)) {
     val glow = rememberArtColors(covers.firstOrNull())?.primary ?: CeliumColors.Placeholder
     val shape = RoundedCornerShape(24.dp)
@@ -65,5 +66,6 @@ fun ListHeader(
     if (onPlay != null || onShuffle != null) Row(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         onPlay?.let { ActionButton("Play", Modifier.weight(1f), icon = Icon.Play, primary = true, onClick = it) }
         onShuffle?.let { ActionButton("Shuffle", Modifier.weight(1f), icon = Icon.Shuffle, style = ButtonStyle.Glass, onClick = it) }
+        onDownload?.let { GlassIcon(Icon.Download, "Download all", it) }
     }
 }

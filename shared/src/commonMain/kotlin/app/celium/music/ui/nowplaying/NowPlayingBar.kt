@@ -45,22 +45,24 @@ fun NowPlayingBar(
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Merged with the collapsed tab bar: no ♡, a bit shorter, no outer padding. */
+    compact: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(if (compact) 50 else 20)
     Column(
-        modifier.padding(horizontal = Space.s).fillMaxWidth().glass(shape).glassCard(shape)
+        modifier.then(if (compact) Modifier else Modifier.padding(horizontal = Space.s)).fillMaxWidth().glass(shape).glassCard(shape)
             .pointerInput(Unit) {
                 var total = 0f
                 detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total < -60f) onOpen() }) { _, dy -> total += dy }
             },
     ) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(start = Space.s, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(if (compact) 56.dp else 64.dp).padding(start = Space.s, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onOpen)
                     .semantics(mergeDescendants = true) { contentDescription = "Now playing ${displayTitle(np.song)}. Open player" },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GradedArt(np.song.thumbnailUrl, Modifier.size(48.dp), RoundedCornerShape(10.dp), sizePx = 144)
+                GradedArt(np.song.thumbnailUrl, Modifier.size(if (compact) 40.dp else 48.dp), if (compact) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(10.dp), sizePx = 144)
                 Column(Modifier.weight(1f).padding(horizontal = Space.m)) {
                     BasicText(displayTitle(np.song), style = CeliumType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val line = when {
@@ -73,11 +75,12 @@ fun NowPlayingBar(
                     BasicText(line, style = CeliumType.Caption.copy(color = if (np.error != null) CeliumColors.Error else CeliumColors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            RowIconButton(if (liked) Icon.HeartFilled else Icon.Heart, if (liked) "Remove from Liked" else "Like", onToggleLike, tint = if (liked) CeliumColors.Accent else CeliumColors.TextPrimary)
+            if (!compact) RowIconButton(if (liked) Icon.HeartFilled else Icon.Heart, if (liked) "Remove from Liked" else "Like", onToggleLike, tint = if (liked) CeliumColors.Accent else CeliumColors.TextPrimary)
             val playing = np.player.status == PlaybackStatus.Playing && np.error == null
             RowIconButton(if (playing) Icon.Pause else Icon.Play, if (playing) "Pause" else "Play", onTogglePause, tint = CeliumColors.TextPrimary)
             RowIconButton(Icon.Next, "Next", onNext, tint = CeliumColors.TextPrimary)
         }
+        if (compact) return@Column
         val p = np.player
         val fraction = if (p.durationMs > 0) (p.positionMs.toFloat() / p.durationMs).coerceIn(0f, 1f) else 0f
         Box(Modifier.padding(horizontal = Space.m).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(50)).background(CeliumColors.Outline)) {

@@ -126,6 +126,8 @@ fun SongActionsSheet(
     startOnPlaylists: Boolean = false,
     onShare: (() -> Unit)? = null,
     onNotInterested: ((wholeArtist: Boolean) -> Unit)? = null,
+    downloaded: Boolean = false,
+    onDownload: (() -> Unit)? = null,
 ) {
     var choosing by remember { mutableStateOf(startOnPlaylists) }
     if (choosing) {
@@ -148,6 +150,7 @@ fun SongActionsSheet(
             onStartRadio?.let { add(SheetAction(Icon.Radio, "Start radio", onClick = it)) }
             onOpenArtist?.let { add(SheetAction(Icon.Person, "Go to artist", onClick = it)) }
             onOpenAlbum?.let { add(SheetAction(Icon.Album, "Go to album", onClick = it)) }
+            onDownload?.let { add(SheetAction(if (downloaded) Icon.Trash else Icon.Download, if (downloaded) "Remove download" else "Download", onClick = it)) }
             onShare?.let { add(SheetAction(Icon.Share, "Copy share link", onClick = it)) }
             addAll(extra)
             onNotInterested?.let { ni ->

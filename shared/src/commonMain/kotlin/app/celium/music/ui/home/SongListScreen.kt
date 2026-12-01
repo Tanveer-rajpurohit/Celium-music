@@ -27,6 +27,7 @@ fun SongListScreen(
     onShuffle: (List<MusicItem.Song>) -> Unit,
     onMore: (MusicItem) -> Unit,
     onSwipePlayNext: (MusicItem) -> Unit,
+    onDownloadAll: (List<MusicItem.Song>) -> Unit = {},
 ) {
     val songs = list.songs
     LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -36,6 +37,7 @@ fun SongListScreen(
                 list.title, list.subtitle, songs.mapNotNull { it.thumbnailUrl }.distinct(),
                 onPlay = if (songs.isEmpty()) null else ({ onPlay(songs, 0) }),
                 onShuffle = if (songs.isEmpty()) null else ({ onShuffle(songs) }),
+                onDownload = if (songs.isEmpty()) null else ({ onDownloadAll(songs) }),
             )
         }
         if (songs.isEmpty()) item { BasicText("No songs here yet.", Modifier.padding(Space.m), style = CeliumType.Body.copy(color = CeliumColors.TextSecondary)) }

@@ -244,6 +244,10 @@ class PlaybackController(
     private val _sleep = MutableStateFlow<SleepTimer?>(null)
     /** Active sleep timer, if any. */
     val sleep: StateFlow<SleepTimer?> = _sleep
+
+    private val _stream = MutableStateFlow<ResolvedStream?>(null)
+    /** The stream now playing (format, bitrate, or a downloaded file), for the player's info line. */
+    val stream: StateFlow<ResolvedStream?> = _stream
     private var sleepJob: Job? = null
 
     /** Stop after [minutes], or at the end of the current song when [endOfSong] is true. Fades out the last 10 s. */
@@ -354,6 +358,7 @@ class PlaybackController(
                 session.update { it.copy(resolving = false, error = player.unavailableReason ?: "Playback isn't available on this device yet.") }
                 return@launch
             }
+            _stream.value = stream
             player.play(stream, TrackMeta(TitleCleaner.clean(entry.song.title), entry.song.artistLine, entry.song.thumbnailUrl, gainFor(stream.loudnessDb)))
             if (seekTo > 0) player.seekTo(seekTo)
             playing = Triple(entry.song, clock(), entry.origin.name.lowercase())

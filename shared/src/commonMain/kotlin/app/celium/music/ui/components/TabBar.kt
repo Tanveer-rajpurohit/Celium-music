@@ -64,3 +64,18 @@ fun TabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier)
         }
     }
 }
+
+/** The tab bar folded into one glass circle showing the current tab (bar merged with the mini player). */
+@Composable
+fun CompactTab(current: Tab, onExpand: () -> Unit, modifier: Modifier = Modifier) {
+    val icon = when (current) { Tab.Home -> Icon.Home; Tab.Search -> Icon.Search; Tab.Library -> Icon.Library }
+    Box(
+        modifier.size(56.dp).glass(CircleShape).glassCard(CircleShape).clickable(role = Role.Button, onClick = onExpand)
+            .semantics { contentDescription = "${current.label}. Show tabs" }.padding(5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(46.dp).clip(CircleShape).background(CeliumColors.Accent), contentAlignment = Alignment.Center) {
+            LineIcon(icon, size = 20.dp, color = CeliumColors.OnAccent)
+        }
+    }
+}

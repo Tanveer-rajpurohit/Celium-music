@@ -128,6 +128,8 @@ class ExoAudioPlayer(
     private var gain = 1f
     private var userVolume = 1f
     override fun setVolume(volume: Float) { userVolume = volume; main.launch { exo.volume = gain * userVolume } }
+    override fun setSpeed(speed: Float) { main.launch { exo.setPlaybackSpeed(speed.coerceIn(0.5f, 2f)) } }
+    override fun setSkipSilence(on: Boolean) { main.launch { exo.skipSilenceEnabled = on } }
 
     override fun pause() { main.launch { exo.pause() } }
     override fun resume() { main.launch { exo.play() } }

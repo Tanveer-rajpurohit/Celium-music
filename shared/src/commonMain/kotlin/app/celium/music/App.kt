@@ -131,6 +131,15 @@ private fun AppContent(container: AppContainer) {
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     var menu by remember { mutableStateOf<Menu?>(null) }
     val likedSongs by library.liked.collectAsState(emptyList())
+    val downloadedIds by container.downloads.ids.collectAsState(emptySet())
+    val downloadedSongs by container.downloads.downloads.collectAsState(emptyList())
+    val downloadingNow by container.downloads.active.collectAsState()
+    val downloadAll: (List<MusicItem.Song>) -> Unit = { songs ->
+        container.downloads.enqueue(songs)
+        showToast("Downloading ${songs.count { it.videoId !in downloadedIds }} songs. See Library > Downloads.")
+    }
+    val downloadError by container.downloads.lastError.collectAsState()
+    LaunchedEffect(downloadError) { downloadError?.let { showToast(it); container.downloads.clearError() } }
     val likedIds = remember(likedSongs) { likedSongs.map { it.videoId }.toSet() }
     @Suppress("DEPRECATION") val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
@@ -180,6 +189,8 @@ private fun AppContent(container: AppContainer) {
     val backdrop = rememberLayerBackdrop()
     // Hide the tabs while scrolling down (focus on content + mini player), show on scroll up.
     var tabsVisible by remember { mutableStateOf(true) }
+    /** Bumped when the current tab is tapped again: its page scrolls to the top. */
+    var scrollToTop by remember { mutableStateOf(0) }
     val scrollWatcher = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
@@ -240,6 +251,7 @@ private fun AppContent(container: AppContainer) {
                 onPlayAll = { songs -> container.playback.playAll(songs, 0, app.celium.music.player.QueueOrigin.Album) },
                 onOpenList = { stack.add(Route.Songs(it)) },
                 onShuffleAll = shuffle,
+                scrollToTop = scrollToTop,
                 likedIds = likedIds,
                 onToggleLike = { song -> uiScope.launch { library.setLiked(song, song.videoId !in likedIds) } },
                 isOnline = container.isOnline,
@@ -254,9 +266,11 @@ private fun AppContent(container: AppContainer) {
             }
             Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { container.homeFeed.invalidate(); container.homeFeed.refresh() }, onToast = { showToast(it) },
                 onEditArtists = { uiScope.launch { pickLangs = container.settings.languages(container.region); pickArtists = container.settings.favouriteArtists(); stack.add(Route.Artists) } },
-                onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null)
+                onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
+                onMenu = { title, actions -> menu = Menu.Generic(title, actions) })
             is Route.Songs -> app.celium.music.ui.home.SongListScreen(
                 route.list, content, onBack = { stack.removeLast() }, onPlay = play, onShuffle = shuffle, onMore = longPress, onSwipePlayNext = swipePlayNext,
+                onDownloadAll = downloadAll,
             )
             Route.Library -> LibraryScreen(
                 library, content, onPlay = play,
@@ -268,6 +282,9 @@ private fun AppContent(container: AppContainer) {
                 onUnlike = { s -> uiScope.launch { library.setLiked(s, false) }; showToast("Removed from Liked") { uiScope.launch { library.setLiked(s, true) } } },
                 onClearHistory = { uiScope.launch { library.clearHistory() }; showToast("History cleared") },
                 onOpenStats = { stack.add(Route.Stats) },
+                downloads = downloadedSongs,
+                downloading = downloadingNow.values.toList(),
+                onRemoveDownload = { s -> uiScope.launch { container.downloads.remove(s.videoId) }; showToast("Download deleted") },
                 onImport = {
                     prompt = Prompt("Paste a YouTube Music or YouTube playlist link", "", "Import") { link ->
                         showToast("Importing…")
@@ -303,6 +320,7 @@ private fun AppContent(container: AppContainer) {
                 onMenu = { title, actions -> menu = Menu.Generic(title, actions) },
                 onSwipePlayNext = swipePlayNext,
                 onShuffle = shuffle,
+                onDownloadAll = downloadAll,
             )
             Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) },
                 onAddToPlaylist = addToPlaylist, onMore = { menu = Menu.Song(it) },
@@ -325,6 +343,7 @@ private fun AppContent(container: AppContainer) {
                 onItem = ::open, onPlayAll = play, onBack = { stack.removeLast() },
                 contentPadding = content, onLongPress = longPress, onSwipePlayNext = swipePlayNext,
                 onShuffle = shuffle, onOpenList = { stack.add(Route.Songs(it)) },
+                onDownloadAll = downloadAll,
             )
         }
         }
@@ -339,22 +358,47 @@ private fun AppContent(container: AppContainer) {
             Modifier.align(Alignment.BottomCenter).padding(WindowInsets.navigationBars.asPaddingValues()),
         ) {
             toast?.let { tst -> ToastBar(tst, onUndo = { tst.undo?.invoke(); toast = null }, modifier = Modifier.padding(horizontal = Space.s, vertical = Space.xs)) }
-            nowPlaying?.let { np ->
-                val npLiked by library.isLiked(np.song.videoId).collectAsState(false)
-                NowPlayingBar(
-                    np, npLiked,
-                    onOpen = { stack.add(Route.Player) },
-                    onToggleLike = { uiScope.launch { library.setLiked(np.song, !npLiked) } },
-                    onTogglePause = container.playback::togglePause,
-                    onNext = container.playback::next,
-                )
+            // Scrolling down folds the tab bar into one circle and slides the mini player beside it
+            // (one row); scrolling up or tapping the circle opens both again.
+            val merged = !tabsVisible && nowPlaying != null
+            val npLiked by (nowPlaying?.song?.let { library.isLiked(it.videoId) } ?: kotlinx.coroutines.flow.flowOf(false)).collectAsState(false)
+            val selectTab: (Tab) -> Unit = { t ->
+                tabsVisible = true
+                if (t == tab) { stacks.getValue(t).let { st -> while (st.size > 1) st.removeLast() }; scrollToTop++ } else tab = t
             }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = tabsVisible || nowPlaying == null,
-                enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
-                exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
-            ) {
-                TabBar(tab, onSelect = { t -> tabsVisible = true; if (t == tab) stacks.getValue(t).let { s -> while (s.size > 1) s.removeLast() } else tab = t })
+            androidx.compose.animation.AnimatedContent(
+                targetState = merged,
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.scaleIn(initialScale = 0.94f))
+                        .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)))
+                },
+            ) { isMerged ->
+                val np = nowPlaying
+                if (isMerged && np != null) {
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.padding(horizontal = Space.s, vertical = Space.s),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        app.celium.music.ui.components.CompactTab(tab, onExpand = { tabsVisible = true })
+                        NowPlayingBar(
+                            np, npLiked, modifier = Modifier.weight(1f), compact = true,
+                            onOpen = { stack.add(Route.Player) },
+                            onToggleLike = { uiScope.launch { library.setLiked(np.song, !npLiked) } },
+                            onTogglePause = container.playback::togglePause,
+                            onNext = container.playback::next,
+                        )
+                    }
+                } else Column {
+                    if (np != null) NowPlayingBar(
+                        np, npLiked,
+                        onOpen = { stack.add(Route.Player) },
+                        onToggleLike = { uiScope.launch { library.setLiked(np.song, !npLiked) } },
+                        onTogglePause = container.playback::togglePause,
+                        onNext = container.playback::next,
+                    )
+                    TabBar(tab, onSelect = selectTab)
+                }
             }
         } }
 
@@ -377,6 +421,12 @@ private fun AppContent(container: AppContainer) {
                     onOpenAlbum = song.album?.let { al -> { close(); stack.add(Route.Browse(al, song.albumTitle ?: "Album")) } },
                     extra = m.extra.map { x -> x.copy(onClick = { close(); x.onClick() }) },
                     startOnPlaylists = m.playlists,
+                    downloaded = song.videoId in downloadedIds,
+                    onDownload = {
+                        close()
+                        if (song.videoId in downloadedIds) { uiScope.launch { container.downloads.remove(song.videoId) }; showToast("Download removed") }
+                        else { container.downloads.enqueue(listOf(song)); showToast("Downloading ${displayTitle(song)}") }
+                    },
                     onShare = { clipboard.setText(androidx.compose.ui.text.AnnotatedString("https://song.link/y/${song.videoId}")); close(); showToast("Link copied: song.link opens it in any music app") },
                     onNotInterested = { whole -> close(); uiScope.launch { container.notInterested(song, whole) }; showToast(if (whole) "You won't get suggestions from ${song.artists.firstOrNull()?.name}" else "Got it. We won't suggest this song.") },
                 )

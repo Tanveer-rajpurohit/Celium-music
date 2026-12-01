@@ -114,7 +114,10 @@ fun HomeScreen(
     likedIds: Set<String> = emptySet(),
     onToggleLike: (MusicItem.Song) -> Unit = {},
     isOnline: () -> Boolean = { true },
+    scrollToTop: Int = 0,
 ) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(scrollToTop) { if (scrollToTop > 0) list.animateScrollToItem(0) }
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.onEvent(HomeEvent.Shown) }
     var online by remember { mutableStateOf(true) }
@@ -127,7 +130,7 @@ fun HomeScreen(
     val tracks = selected?.items?.filterIsInstance<MusicItem.Song>()
         ?: others.firstOrNull { it.kind == FeedKind.QuickPicks }?.items?.filterIsInstance<MusicItem.Song>().orEmpty()
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.l)) {
+    LazyColumn(modifier.fillMaxSize(), state = list, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(Space.l)) {
         item("header") {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.m), verticalAlignment = Alignment.CenterVertically) {
                 BrandMark(Modifier.weight(1f))

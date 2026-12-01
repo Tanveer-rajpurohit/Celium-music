@@ -36,6 +36,10 @@ interface AudioPlayer {
     fun seekTo(positionMs: Long)
     /** 0..1 on top of the loudness gain; used by the sleep timer fade. */
     fun setVolume(volume: Float) = Unit
+    /** Playback speed, 0.5–2.0 (pitch kept). */
+    fun setSpeed(speed: Float) = Unit
+    /** Skip silent parts (quiet intros/outros). */
+    fun setSkipSilence(on: Boolean) = Unit
     fun stop()
     fun release()
 }
