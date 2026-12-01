@@ -3,14 +3,30 @@
 CREATE TABLE liked_song (
     video_id TEXT NOT NULL PRIMARY KEY,
     song_json TEXT NOT NULL,
-    liked_at INTEGER NOT NULL
+    liked_at INTEGER NOT NULL,
+    -- 'local', 'ytmusic' or 'spotify': signing out removes only that account's likes.
+    source TEXT NOT NULL DEFAULT 'local'
 );
 
 CREATE TABLE playlist (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    -- 'local', 'ytmusic' or 'spotify'; synced playlists are replaced on each sync.
+    source TEXT NOT NULL DEFAULT 'local',
+    remote_id TEXT,
+    -- Spotify snapshot id: unchanged playlists are skipped on the next sync.
+    remote_rev TEXT
+);
+
+-- Spotify track -> YouTube Music song (song_json NULL = no match found), so re-syncs don't search again.
+CREATE TABLE source_mapping (
+    source_type TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    song_json TEXT,
+    matched_at INTEGER NOT NULL,
+    PRIMARY KEY (source_type, source_id)
 );
 
 CREATE TABLE playlist_track (
@@ -41,12 +57,37 @@ isLiked:
 SELECT COUNT(*) FROM liked_song WHERE video_id = ?;
 like:
 INSERT OR REPLACE INTO liked_song (video_id, song_json, liked_at) VALUES (?, ?, ?);
+likeFromAccount:
+INSERT OR IGNORE INTO liked_song (video_id, song_json, liked_at, source) VALUES (?, ?, ?, ?);
+likedIdsFrom:
+SELECT video_id FROM liked_song WHERE source = ?;
+unlikeFrom:
+DELETE FROM liked_song WHERE source = ? AND video_id = ?;
+unlikeAllFrom:
+DELETE FROM liked_song WHERE source = ?;
 unlike:
 DELETE FROM liked_song WHERE video_id = ?;
 
 playlistsAll:
 SELECT p.*, (SELECT COUNT(*) FROM playlist_track t WHERE t.playlist_id = p.id) AS track_count
 FROM playlist p ORDER BY p.updated_at DESC;
+playlistsFrom:
+SELECT * FROM playlist WHERE source = ?;
+playlistInsertRemote:
+INSERT INTO playlist (title, created_at, updated_at, source, remote_id, remote_rev) VALUES (?, ?, ?, ?, ?, ?);
+playlistSetRemote:
+UPDATE playlist SET title = ?, remote_rev = ?, updated_at = ? WHERE id = ?;
+tracksDeleteFrom:
+DELETE FROM playlist_track WHERE playlist_id IN (SELECT id FROM playlist WHERE source = ?);
+playlistsDeleteFrom:
+DELETE FROM playlist WHERE source = ?;
+
+mappingGet:
+SELECT song_json, matched_at FROM source_mapping WHERE source_type = ? AND source_id = ?;
+mappingPut:
+INSERT OR REPLACE INTO source_mapping (source_type, source_id, song_json, matched_at) VALUES (?, ?, ?, ?);
+mappingClear:
+DELETE FROM source_mapping WHERE source_type = ?;
 playlistById:
 SELECT * FROM playlist WHERE id = ?;
 playlistInsert:

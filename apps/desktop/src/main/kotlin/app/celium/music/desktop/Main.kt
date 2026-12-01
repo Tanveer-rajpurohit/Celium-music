@@ -47,6 +47,7 @@ fun main() {
         appVersion = System.getProperty("celium.version") ?: "dev",
         downloadsDir = java.io.File(app.celium.music.data.desktopDataDir(), "downloads").absolutePath,
         deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
+        secrets = app.celium.music.account.FileSecretStore(app.celium.music.data.desktopDataDir()),
         debugNetworkLog = if (debugNetwork) { e -> println("[net] ${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
     )
     // Phones on the same Wi-Fi can pair, sync and hand off playback (Settings > Connections).
@@ -54,6 +55,7 @@ fun main() {
     try { sync.start(); container.syncHost = sync } catch (e: java.net.BindException) {
         System.err.println("Wi-Fi sync is off: port ${app.celium.music.sync.SyncProtocol.HTTP_PORT} is in use.")
     }
+    container.accounts.auth = DesktopAuthBridge()
     container.onAppStart { e -> System.err.println("Guest session setup failed: ${e.message}") }
 
     application {

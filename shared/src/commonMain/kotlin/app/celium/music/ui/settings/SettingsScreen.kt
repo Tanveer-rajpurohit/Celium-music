@@ -105,6 +105,8 @@ fun SettingsScreen(
     var searching by remember { mutableStateOf(false) }
     var showLicense by remember { mutableStateOf(false) }
     val downloadBytes by c.downloads.totalBytes.collectAsState(0L)
+    val accounts by c.accounts.state.collectAsState()
+    var spotifyId by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         langs = c.settings.languages(c.region).map { it.code }
         region = c.settings.regionOverride().orEmpty()
@@ -115,6 +117,7 @@ fun SettingsScreen(
         favs = c.settings.favouriteArtists()
         lbUser = c.settings.listenBrainzUser()
         pairedPc = c.syncClient.paired()?.name
+        spotifyId = c.accounts.spotifyClientId()
     }
     BackHandler(enabled = page != null) { page = null }
 
@@ -132,6 +135,8 @@ fun SettingsScreen(
                     Page.Playback to "${wifi.label.substringBefore(" (")} on Wi-Fi · ${if (speed == 1f) "Normal speed" else "${speed}x"}",
                     Page.Lyrics to "Text size ${(look.lyricsScale * 100).toInt()}% · LRCLIB, YouTube Music",
                     Page.Connections to listOfNotNull(
+                        accounts.youtube.name?.takeIf { accounts.youtube.connected }?.let { "YouTube Music: $it" },
+                        accounts.spotify.name?.takeIf { accounts.spotify.connected }?.let { "Spotify: $it" },
                         c.syncHost?.let { "Phones pair with code ${it.code}" } ?: (pairedPc?.let { "Synced with $it" } ?: "Phone & PC sync"),
                         lbUser?.let { "ListenBrainz: $it" },
                     ).joinToString(" · "),
@@ -208,6 +213,43 @@ fun SettingsScreen(
                 item { Note("Synced lyrics come from LRCLIB; when it has none, Sona shows YouTube Music's own lyrics (not synced). Tap a line to jump there; Full screen follows the song.") }
             }
             Page.Connections -> {
+                heading("Accounts")
+                val yt = accounts.youtube
+                val bridge = c.accounts.auth
+                when {
+                    yt.connected -> item { Row("YouTube Music", accountLine(yt)) {
+                        onMenu("YouTube Music · ${yt.name.orEmpty()}", listOf(
+                            SheetAction(Icon.Radio, "Sync now") { c.accounts.syncYouTube() },
+                            SheetAction(Icon.Close, "Sign out") { scope.launch { c.accounts.signOutYouTube(); onToast("Signed out. YouTube playlists and likes were removed; your own stay.") } },
+                        ))
+                    } }
+                    bridge?.canSignInYouTube == true -> item { Row("YouTube Music", yt.progress ?: "Sign in to bring in your playlists, liked songs and personal home") {
+                        scope.launch { c.accounts.signInYouTube() }
+                    } }
+                    else -> item { Row("YouTube Music", "Sign in on your phone. Your YouTube playlists and likes reach this PC with Phone & PC sync.") {} }
+                }
+                yt.error?.let { e -> item { Note(e) } }
+
+                val sp = accounts.spotify
+                if (sp.connected) {
+                    item { Row("Spotify", accountLine(sp)) {
+                        onMenu("Spotify · ${sp.name.orEmpty()}", listOf(
+                            SheetAction(Icon.Radio, "Sync now") { c.accounts.syncSpotify() },
+                            SheetAction(Icon.Close, "Disconnect") { scope.launch { c.accounts.disconnectSpotify(); onToast("Spotify disconnected. Its playlists and likes were removed.") } },
+                        ))
+                    } }
+                } else {
+                    item { Row("Spotify", sp.progress ?: if (spotifyId.isBlank()) "Add a client ID below first" else "Connect to bring in all your playlists and liked songs") {
+                        if (spotifyId.isBlank()) onToast("Add your Spotify client ID first.") else scope.launch { c.accounts.connectSpotify() }
+                    } }
+                    item { Row("Spotify client ID", spotifyId.ifBlank { "Not set" }) {
+                        onPrompt("Spotify client ID", spotifyId) { id -> scope.launch { c.accounts.setSpotifyClientId(id); spotifyId = c.accounts.spotifyClientId() } }
+                    } }
+                    item { Note("Create a free app at developer.spotify.com, add the redirect URIs ${app.celium.music.sources.spotify.SpotifyConfig.ANDROID_REDIRECT} and ${app.celium.music.sources.spotify.SpotifyConfig.DESKTOP_REDIRECT}, add your Spotify email under User Management, then paste its client ID here.") }
+                }
+                sp.error?.let { e -> item { Note(e) } }
+                item { Note("Accounts only bring your library in. Songs always play as a guest, so your accounts are never used for playback.") }
+
                 heading("Phone & PC")
                 val host = c.syncHost
                 if (host != null) {
@@ -329,6 +371,23 @@ private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boo
 
 @Composable
 private fun Note(text: String) = BasicText(text, Modifier.padding(horizontal = Space.l, vertical = Space.s), style = CeliumType.Caption)
+
+/** "Signed in as X · 12 playlists · 340 liked songs · synced 5 min ago", or live progress. */
+private fun accountLine(a: app.celium.music.account.AccountStatus): String = a.progress ?: listOfNotNull(
+    a.name?.let { "Signed in as $it" },
+    a.summary,
+    a.lastSyncAt.takeIf { it > 0 }?.let { "synced ${ago(it)}" },
+).joinToString(" · ")
+
+private fun ago(t: Long): String {
+    val min = (kotlin.time.Clock.System.now().toEpochMilliseconds() - t) / 60_000
+    return when {
+        min < 1 -> "just now"
+        min < 60 -> "$min min ago"
+        min < 24 * 60 -> "${min / 60} h ago"
+        else -> "${min / (24 * 60)} days ago"
+    }
+}
 
 private fun formatBytes(b: Long): String = when {
     b >= 1_073_741_824L -> "${(b / 107_374_182L) / 10.0} GB"

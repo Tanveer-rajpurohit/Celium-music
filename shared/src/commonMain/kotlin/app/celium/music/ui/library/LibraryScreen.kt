@@ -105,7 +105,7 @@ fun LibraryScreen(
                         ) { app.celium.music.ui.components.Sprite(app.celium.music.ui.home.SPRITES[(pl.id % app.celium.music.ui.home.SPRITES.size).toInt()], 32.dp) }
                         Column(Modifier.padding(start = Space.m).weight(1f)) {
                             BasicText(pl.title, style = CeliumType.Body)
-                            BasicText("${pl.trackCount} ${if (pl.trackCount == 1L) "song" else "songs"}", style = CeliumType.Caption)
+                            BasicText(listOfNotNull(sourceLabel(pl.source), "${pl.trackCount} ${if (pl.trackCount == 1L) "song" else "songs"}").joinToString(" · "), style = CeliumType.Caption)
                         }
                         app.celium.music.ui.components.LineIcon(app.celium.music.ui.components.Icon.ChevronRight, size = 18.dp, color = CeliumColors.TextSecondary)
                     }
@@ -188,4 +188,11 @@ internal fun civilDate(daysSinceEpoch: Long): String {
     val m = if (mp < 10) mp + 3 else mp - 9
     val y = yoe + era * 400 + if (m <= 2) 1 else 0
     return "$y-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}"
+}
+
+/** Where a synced playlist comes from ("YouTube Music", "Spotify"); null for your own. */
+internal fun sourceLabel(source: String): String? = when (source) {
+    app.celium.music.data.YTMUSIC -> "YouTube Music"
+    app.celium.music.data.SPOTIFY -> "Spotify"
+    else -> null
 }

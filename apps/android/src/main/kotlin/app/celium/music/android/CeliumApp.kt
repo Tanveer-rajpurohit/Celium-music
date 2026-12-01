@@ -38,6 +38,7 @@ class CeliumApp : Application() {
             appVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "dev",
             downloadsDir = java.io.File(filesDir, "downloads").absolutePath,
             deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
+            secrets = app.celium.music.account.KeystoreSecretStore(this),
             debugNetworkLog = if (debuggable) { e -> Log.d("CeliumNet", "${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
         )
         // Keep the home-screen widget in step with what's playing (title, artist, play/pause icon).
@@ -47,6 +48,7 @@ class CeliumApp : Application() {
                 .distinctUntilChangedBy { it.first }
                 .collect { (_, np) -> NowPlayingWidget.render(this@CeliumApp, np) }
         }
+        container.accounts.auth = AndroidAuthBridge(this)
         container.onAppStart { e -> Log.w("Celium", "Guest session setup failed: ${e.message}") }
     }
 }

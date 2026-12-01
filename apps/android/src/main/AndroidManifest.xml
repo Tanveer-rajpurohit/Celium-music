@@ -24,7 +24,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Spotify login returns here (PKCE redirect). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sona" android:host="spotify-callback" />
+            </intent-filter>
         </activity>
+        <activity
+            android:name=".YtLoginActivity"
+            android:exported="false"
+            android:label="Sign in to YouTube Music"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density" />
 
         <service
             android:name=".PlaybackService"

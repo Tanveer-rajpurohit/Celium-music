@@ -135,7 +135,7 @@ fun SongActionsSheet(
             onDismiss,
             header = { Column { BasicText("Add to playlist", style = CeliumType.Title); BasicText(displayTitle(song), style = CeliumType.Caption, maxLines = 1) } },
             actions = listOf(SheetAction(Icon.Plus, "New playlist…", onClick = onNewPlaylist)) +
-                playlists.map { pl -> SheetAction(Icon.Queue, "${pl.title} · ${pl.trackCount}") { onAddToPlaylist(pl.id) } },
+                playlists.filter { it.source == app.celium.music.data.LOCAL }.map { pl -> SheetAction(Icon.Queue, "${pl.title} · ${pl.trackCount}") { onAddToPlaylist(pl.id) } },
         )
         return
     }

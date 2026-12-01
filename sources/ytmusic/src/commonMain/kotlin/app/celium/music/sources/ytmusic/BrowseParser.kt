@@ -51,7 +51,8 @@ object BrowseParser {
     fun parseContinuation(json: String): Pair<List<MusicItem>, String?> {
         val root = GuestJson.parseToJsonElement(json).obj
         val old = root["continuationContents"]["musicPlaylistShelfContinuation"].obj ?: root["continuationContents"]["musicShelfContinuation"].obj
-        val items = old?.get("contents")?.arr
+            ?: root["continuationContents"]["gridContinuation"].obj // library grids (account lane)
+        val items = (old?.get("contents") ?: old?.get("items"))?.arr
             ?: root["onResponseReceivedActions"].arr.flatMap { it["appendContinuationItemsAction"]["continuationItems"].arr }
         val next = (old ?: root?.get("onResponseReceivedActions"))?.let { continuationIn(it) }
         return items.mapNotNull { parseItem(it.obj) } to next

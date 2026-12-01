@@ -46,6 +46,8 @@ class AppContainer(
     debugNetworkLog: ((NetworkLogEntry) -> Unit)? = null,
     /** Folder for offline downloads (app-private storage). */
     downloadsDir: String = "downloads",
+    /** Encrypted credential storage (YouTube cookie, Spotify tokens). */
+    secrets: app.celium.music.account.SecretStore = app.celium.music.account.MemorySecretStore(),
 ) {
     val scope = CoroutineScope(SupervisorJob() + io)
     val networkLog = NetworkLog(onEntry = debugNetworkLog)
@@ -145,8 +147,29 @@ class AppContainer(
     val imageHttp = HttpClient(httpEngine)
 
     /** Home feed: built once in the background, ranked on the device, saved for instant start. */
+    /** Account lane (SPEC §5): library, playlists, likes. Never used for playback. */
+    val accountClient = app.celium.music.sources.ytmusic.AccountClient(
+        engine = httpEngine,
+        cookie = { secrets.get("yt_cookie") },
+        sha1Hex = { app.celium.music.account.sha1Hex(it) },
+        nowSeconds = { Clock.System.now().epochSeconds },
+        networkLog = networkLog,
+        gl = { region },
+    )
+
+    /** YouTube Music and Spotify account sync (playlists, likes, taste) without links. */
+    val accounts: app.celium.music.account.AccountSync by lazy {
+        app.celium.music.account.AccountSync(
+            settings = settings, library = library, secrets = secrets, youtube = accountClient, spotifyHttp = imageHttp,
+            match = { title, artist, ms -> matchOnYouTubeMusic(title, artist, ms) },
+            scope = scope, now = { Clock.System.now().toEpochMilliseconds() },
+            onLibraryChanged = { homeFeed.refreshAfterListening() },
+        )
+    }
+
     val homeFeed by lazy {
         app.celium.music.feed.HomeFeed(
+            accountShelves = { accounts.youtubeHomeShelves() },
             defaultFeed = defaultFeed,
             mixes = languageMixes,
             settings = settings,
@@ -260,7 +283,7 @@ class AppContainer(
     }
 
     /** The app came back to the foreground: refresh Home if it's a few minutes old. */
-    fun onResume() { homeFeed.refreshIfStale(); syncQuietly() }
+    fun onResume() { homeFeed.refreshIfStale(); syncQuietly(); accounts.syncIfStale() }
 
     /** Phone: when paired with a PC, merge libraries in the background (no message if the PC is away). */
     fun syncQuietly() {
@@ -281,6 +304,8 @@ class AppContainer(
         // Restore the last queue (shown paused), then keep the saved copy up to date (F026).
         scope.launch {
             applyRegion()
+            accounts.load()
+            accounts.syncIfStale()
             // Start building Home before the first screen is drawn, so the feed is often ready on arrival.
             if (settings.onboardingDone() && homeFeed.state.value.shelves.isEmpty()) homeFeed.refreshAfterListening()
             appearance.load()

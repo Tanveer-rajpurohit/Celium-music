@@ -8,6 +8,13 @@ Newest session first. Each entry: what changed, what's verified, what's next, bl
 
 ---
 
+## 2026-12-01: Session 3 (continued: account sync, fast start, light theme)
+**Done:** light theme + sea-glass accent as the default, light app icon; Home in ~2 s (was 6 s: parallel artist fetches, OkHttp 16 per host, early publish, start at launch; HomeFeedTest); YouTube Music sign-in (Android login page, cookie in Keystore-encrypted storage, account lane with SAPISIDHASH, never `player`) syncing liked songs, library playlists and personal home shelves, likes sent back, 429 backoff, sign-out wipes only account data; Spotify connect (PKCE, own client ID, Android redirect `sona://spotify-callback`, desktop loopback `127.0.0.1:43821`) importing owned playlists (Feb 2026 `/items` API) and liked songs with cached YouTube matches, top artists into favourites, 6-hourly auto sync; schema v6 (sources + match cache, migration checked on a v5 database). Tests: AccountClientTest, SpotifyAccountTest, AccountSyncTest (sign in, sync, like back, sign out, against mocked servers).
+
+**Not verified here:** real Google login and Spotify (accounts.google.com, spotify.com blocked from the cloud box); needs the phone and the user's Spotify client ID. Desktop YouTube: no login page; library arrives via Phone & PC sync. Desktop secrets are an encrypted file, not the OS keychain (F067 partial).
+
+---
+
 ## 2026-12-01: Session 3 (continued: APK 0.12.0)
 **Done:** app icon from the pixel planet (Android adaptive + desktop); genre tiles use a real cover from each genre; cover pulse off by default; format line removed; Daily Mixes from taste clusters, Discover Weekly, Release Radar, More like, time-of-day, Forgotten favourites (TasteMixesTest); official audio track for music videos (F024); JSON backup/restore with merge or replace, no tokens (BackupTest); shared-element morph for the merged bar; Wi-Fi phone↔PC sync: UDP discovery, 6-digit pairing, two-way library merge, handoff both ways (SyncServerTest end to end on localhost).
 

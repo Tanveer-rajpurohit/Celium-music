@@ -61,6 +61,7 @@ kotlin {
                 implementation(libs.sqldelight.sqlite.driver)
                 // Skia native library, so shader tests can compile the SkSL source.
                 implementation(compose.desktop.currentOs)
+                implementation(libs.ktor.client.mock)
             }
         }
         commonTest.dependencies {

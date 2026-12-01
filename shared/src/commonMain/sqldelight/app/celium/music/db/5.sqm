@@ -1,0 +1,14 @@
+-- v5 -> v6: account sync. Where each playlist and like came from, and Spotify -> YouTube matches.
+
+ALTER TABLE playlist ADD COLUMN source TEXT NOT NULL DEFAULT 'local';
+ALTER TABLE playlist ADD COLUMN remote_id TEXT;
+ALTER TABLE playlist ADD COLUMN remote_rev TEXT;
+ALTER TABLE liked_song ADD COLUMN source TEXT NOT NULL DEFAULT 'local';
+
+CREATE TABLE source_mapping (
+    source_type TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    song_json TEXT,
+    matched_at INTEGER NOT NULL,
+    PRIMARY KEY (source_type, source_id)
+);

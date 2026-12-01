@@ -55,6 +55,8 @@ class HomeFeed(
     private val now: () -> Long,
     /** First retry delay; doubles each time (tests pass a tiny value). */
     private val retryDelayMs: Long = 4_000L,
+    /** Shelves from your signed-in YouTube Music home (empty when signed out). */
+    private val accountShelves: suspend () -> List<FeedShelf> = { emptyList() },
 ) {
     private val _state = MutableStateFlow(HomeFeedState())
     val state: StateFlow<HomeFeedState> = _state
@@ -175,10 +177,11 @@ class HomeFeed(
         // Taste clusters → Daily Mixes, plus Discover Weekly and "More like" from related artists.
         val taste = (topArtists + favourites).distinct().take(8)
         val personal = async { withTimeoutOrNull(PERSONAL_TIMEOUT * 2) { personalMixes(taste, topArtists.getOrNull(1), plays, t) } ?: PersonalMixes() }
+        val yours = async { withTimeoutOrNull(PERSONAL_TIMEOUT) { accountShelves() }.orEmpty() }
 
         fun <T> Deferred<T>.now(empty: T): T = if (isCompleted) getCompleted() else empty
         fun partial(base: List<FeedShelf>) =
-            compose(base, profile, plays, because.now(emptyList()), anchor, releases.now(emptyList()), daily.now(emptyList()), t, personal.now(PersonalMixes()))
+            compose(base, profile, plays, because.now(emptyList()), anchor, releases.now(emptyList()), daily.now(emptyList()), t, personal.now(PersonalMixes()), yours.now(emptyList()))
         // Guest pages stream in: show Home once the core pages are in (or after EARLY_MS, whatever has arrived).
         var shown = false
         val snap = lastSnapshot { part ->
@@ -191,8 +194,8 @@ class HomeFeed(
         // Nothing from YouTube Music: fail instead of building a page out of history alone.
         if (base.isEmpty()) return@coroutineScope emptyList()
         // Guest pages are in: show Home now, and add the slower personal mixes when they're ready.
-        if (listOf(because, releases, daily, personal).any { !it.isCompleted }) publish(partial(base))
-        compose(base, profile, plays, because.await(), anchor, releases.await(), daily.await(), t, personal.await())
+        if (listOf(because, releases, daily, personal, yours).any { !it.isCompleted }) publish(partial(base))
+        compose(base, profile, plays, because.await(), anchor, releases.await(), daily.await(), t, personal.await(), yours.await())
     }
 
     /** Daily Mixes (taste clusters), Discover Weekly and a second "More like" row. */
@@ -260,6 +263,7 @@ class HomeFeed(
         daily: List<MusicItem.Song>,
         t: Long,
         mine: PersonalMixes = PersonalMixes(),
+        yours: List<FeedShelf> = emptyList(),
     ): List<FeedShelf> {
         fun songs(kind: FeedKind) = base.filter { it.kind == kind }.flatMap { it.items }.filterIsInstance<MusicItem.Song>()
         fun cands(list: List<MusicItem.Song>, src: Source) = list.mapIndexed { i, s -> Candidate(s, src, i, list.size) }
@@ -302,6 +306,8 @@ class HomeFeed(
         quickPool = pool
         quickOffset = 0
         if (pool.size >= 4) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", pool.take(QUICK_SHOWN), id = "quick")
+        // Your personal YouTube Music home (signed in), right after Quick picks.
+        out += yours
 
         TasteMixes.aroundThisHour(plays, localHourOf(t), ::localHourOf).takeIf { it.size >= 4 }?.let {
             out += FeedShelf(FeedKind.TimeOfDay, TasteMixes.partOfDay(localHourOf(t)), it, id = "time_of_day")
