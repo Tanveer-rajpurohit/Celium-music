@@ -188,6 +188,7 @@ class AppContainer(
         scope.launch {
             applyRegion()
             appearance.load()
+            homeFeed.startAutoRefresh()
             playback.autoplay = settings.autoplay()
             playback.rankAutoplay = { _, candidates -> app.celium.music.recommend.FeedRanker.rankRadio(candidates, profile()) }
             playback.normalize = settings.normalize()
@@ -199,7 +200,7 @@ class AppContainer(
                 if (ms > 0) scope.launch {
                     runCatching { library.recordPlay(song, startedAt, ms, completed, reason) }
                     // Every few songs, refresh Home quietly so it follows what you listen to.
-                    if (completed) { finished++; profileCache = null; homeFeed.refreshAfterListening() }
+                    if (completed) { finished++; profileCache = null; homeFeed.refreshIfStale() }
                 }
             }
         }

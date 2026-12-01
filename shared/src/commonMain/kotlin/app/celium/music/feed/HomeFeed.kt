@@ -24,8 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 data class HomeFeedState(
     val shelves: List<FeedShelf> = emptyList(),
@@ -39,7 +37,7 @@ data class HomeFeedState(
 
 /**
  * Builds Home (SPEC §4/§6) in one go and publishes it once, so shelves never jump around:
- * the saved feed shows instantly, a fresh one is built in the background (guest pages, language
+ * a skeleton shows while a fresh feed is built in the background (guest pages, language
  * mixes, favourite artists, related artists, history radio), ranked on the device by
  * [FeedRanker], then swapped in and saved for next launch.
  */
@@ -57,7 +55,6 @@ class HomeFeed(
     private val _state = MutableStateFlow(HomeFeedState())
     val state: StateFlow<HomeFeedState> = _state
     private var job: Job? = null
-    private var cacheLoaded = false
     /** When the shown feed was built (0 = never this session). */
     private var builtAt = 0L
     /** Guest pages change slowly; reuse them for [GUEST_TTL] so quiet rebuilds stay cheap. */
@@ -79,6 +76,31 @@ class HomeFeed(
         }
     }
 
+    /** ~50 ranked picks from the last build; Home shows [QUICK_SHOWN] at a time and rotates them. */
+    private var quickPool: List<MusicItem.Song> = emptyList()
+    private var quickOffset = 0
+
+    /**
+     * Shows the next set of Quick picks from the pool (called each time Home appears), so coming
+     * back to Home always shows different songs without fetching anything.
+     */
+    fun rotateQuickPicks() {
+        if (quickPool.size <= QUICK_SHOWN) return
+        quickOffset = (quickOffset + QUICK_SHOWN) % quickPool.size
+        val window = (quickPool.drop(quickOffset) + quickPool.take(quickOffset)).take(QUICK_SHOWN)
+        _state.update { st -> st.copy(shelves = st.shelves.map { if (it.kind == FeedKind.QuickPicks) it.copy(items = window) else it }) }
+    }
+
+    /** Keeps Home fresh: a full rebuild in the background every [STALE_MS]. */
+    fun startAutoRefresh() {
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(STALE_MS)
+                refreshIfStale()
+            }
+        }
+    }
+
     /** Rebuilds if the feed is older than [STALE_MS] (opening Home after a while). */
     fun refreshIfStale() { if (now() - builtAt > STALE_MS && job?.isActive != true) refresh() }
 
@@ -93,10 +115,6 @@ class HomeFeed(
 
     /** Builds a fresh feed now (with retries) and publishes it if it has real content. */
     internal suspend fun rebuild() {
-            if (!cacheLoaded) {
-                cacheLoaded = true
-                loadCache()?.takeIf { hasFeed(it) }?.let { cached -> _state.update { if (it.shelves.isEmpty()) it.copy(shelves = cached, fromCache = true) else it } }
-            }
             _state.update { it.copy(loading = true, error = null) }
             // A build that couldn't reach YouTube Music has only your history in it. It must never
             // replace a real feed (or the saved copy); retry a few times instead.
@@ -105,7 +123,6 @@ class HomeFeed(
                 if (built != null && hasFeed(built)) {
                     builtAt = now()
                     _state.value = HomeFeedState(built, loading = false)
-                    saveCache(built)
                     return
                 }
                 if (attempt < RETRIES - 1) kotlinx.coroutines.delay(retryDelayMs shl attempt)
@@ -141,6 +158,8 @@ class HomeFeed(
 
         val snap = guest.await()
         val base = snap?.shelves.orEmpty()
+        // Nothing from YouTube Music: fail instead of building a page out of history alone.
+        if (base.isEmpty()) return@coroutineScope emptyList()
         compose(base, profile, plays, because.await(), anchor, releases.await(), daily.await(), t)
     }
 
@@ -203,9 +222,11 @@ class HomeFeed(
             cands(forYou, Source.Favourite) + cands(daily, Source.Radio) + cands(because, Source.Related) +
                 langMixes.flatMap { cands(it.items.filterIsInstance<MusicItem.Song>(), Source.LanguageMix) } +
                 cands(trending, Source.Trending) + cands(top, Source.Chart) + cands(familiar, Source.History),
-            profile, 20,
+            profile, QUICK_POOL,
         )
-        if (quick.size >= 4) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", quick, id = "quick")
+        quickPool = quick
+        quickOffset = 0
+        if (quick.size >= 4) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", quick.take(QUICK_SHOWN), id = "quick")
 
         if (releases.size >= 3) out += FeedShelf(FeedKind.NewFromArtists, "New from your artists", releases, id = "new_from")
         Recommender.onRepeat(plays, t).takeIf { it.size >= 3 }?.let { out += FeedShelf(FeedKind.OnRepeat, "On repeat", it, id = "on_repeat") }
@@ -226,20 +247,6 @@ class HomeFeed(
         return Recommender.topArtists(aff, 5).filter { (aff.artists[it] ?: 0.0) >= 2.0 }.mapNotNull { spelled[it] }
     }
 
-    /** The saved feed, or null if there is none or it was written by an incompatible version. */
-    private suspend fun loadCache(): List<FeedShelf>? {
-        val text = settings.get(CACHE_KEY) ?: return null
-        return try {
-            CacheJson.decodeFromString(ListSerializer(FeedShelf.serializer()), text)
-        } catch (e: kotlinx.serialization.SerializationException) {
-            null // old format: rebuilt below and overwritten
-        } catch (e: IllegalArgumentException) {
-            null
-        }
-    }
-
-    private suspend fun saveCache(shelves: List<FeedShelf>) = settings.put(CACHE_KEY, CacheJson.encodeToString(ListSerializer(FeedShelf.serializer()), shelves))
-
     /** A failed personal source just means that shelf is missing; cancellation still propagates. */
     private suspend fun <T> orEmpty(block: suspend () -> List<T>): List<T> = try {
         block()
@@ -251,18 +258,18 @@ class HomeFeed(
 
     companion object {
         private const val DAY = 86_400_000L
-        private const val CACHE_KEY = "home_feed_v1"
         private const val GUEST_TIMEOUT = 30_000L
         private const val RETRIES = 3
         private val HISTORY_ONLY = setOf(FeedKind.RecentlyPlayed, FeedKind.OnRepeat, FeedKind.Rediscover)
         private const val PERSONAL_TIMEOUT = 12_000L
-        private const val STALE_MS = 2 * 60_000L
+        private const val STALE_MS = 10 * 60_000L
+        private const val QUICK_POOL = 50
+        private const val QUICK_SHOWN = 10
         private const val GUEST_TTL = 10 * 60_000L
         private const val VARIETY_MS = 10 * 60_000L
         private val PERSONALISED = setOf(FeedKind.Hero, FeedKind.QuickPicks, FeedKind.ForYou, FeedKind.LanguageMix)
 
         /** Kinds shown as big mix cards in the "Top picks" carousel. */
         val MIX_KINDS = setOf(FeedKind.ForYou, FeedKind.DailyMix, FeedKind.BecauseYouLike, FeedKind.LanguageMix)
-        private val CacheJson = Json { ignoreUnknownKeys = true }
     }
 }

@@ -18,7 +18,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import kotlin.test.Test
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A rebuild that can't reach YouTube Music must never replace the feed with history only. */
@@ -53,10 +52,10 @@ class HomeFeedTest {
         first.rebuild()
         assertTrue(hasFeed(first), "offline rebuild falls back to the last good pages")
 
-        // A fresh start while offline: the saved copy is shown, not a history-only page.
+        // A fresh start while offline: an error with Retry, never a history-only page.
         val restarted = feed()
         restarted.rebuild()
-        assertTrue(hasFeed(restarted), "saved feed is kept")
-        assertNull(restarted.state.value.error)
+        assertTrue(restarted.state.value.shelves.isEmpty(), "history alone is not published as a feed")
+        assertTrue(restarted.state.value.error != null)
     }
 }

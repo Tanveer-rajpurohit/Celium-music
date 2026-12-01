@@ -116,6 +116,7 @@ fun HomeScreen(
     isOnline: () -> Boolean = { true },
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.onEvent(HomeEvent.Shown) }
     var online by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { while (true) { online = isOnline(); kotlinx.coroutines.delay(3_000) } }
     val langMixes = state.shelves.filter { it.kind == FeedKind.LanguageMix }
@@ -164,13 +165,16 @@ fun HomeScreen(
     }
 }
 
-/** Pixel planets on slow orbits around a big planet (reference: Universe hero). Still with Reduce motion. */
+/**
+ * Pixel planets on slow orbits around a big planet (reference: Universe hero). The angle is read
+ * only inside layout/draw lambdas, so the animation never recomposes the screen. Still with Reduce motion.
+ */
 @Composable
 private fun OrbitHero() {
     val still = LocalVisualPrefs.current.reduceMotion
-    val t by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Restart))
-    val angle = if (still) 30f else t
-    BoxWithConstraints(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
+    val anim = rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Restart))
+    val angle = { if (still) 30f else anim.value }
+    Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
         val ring = CeliumColors.TextPrimary.copy(alpha = 0.10f)
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2, size.height / 2)
@@ -178,18 +182,20 @@ private fun OrbitHero() {
             drawCircle(ring, radius = 120.dp.toPx(), center = c, style = Stroke(1.dp.toPx()))
         }
         // Pixel art isn't rotated (it would smear); the planet floats gently instead.
-        Sprite(Res.drawable.px_planet_blue, 120.dp, Modifier.graphicsLayer { translationY = if (still) 0f else sin(Math.toRadiansCompat(angle * 6f)) * 6.dp.toPx() })
-        Orbiting(Res.drawable.px_moon, 36.dp, 120.dp, angle + 200f)
-        Orbiting(Res.drawable.px_planet_small, 28.dp, 82.dp, -angle * 1.6f + 20f)
-        Orbiting(Res.drawable.px_sparkle, 18.dp, 120.dp, angle * 0.8f + 100f)
-        Orbiting(Res.drawable.px_sparkle, 12.dp, 82.dp, -angle + 250f)
+        Sprite(Res.drawable.px_planet_blue, 120.dp, Modifier.graphicsLayer { translationY = if (still) 0f else sin(Math.toRadiansCompat(angle() * 6f)) * 6.dp.toPx() })
+        Orbiting(Res.drawable.px_moon, 36.dp, 120.dp) { angle() + 200f }
+        Orbiting(Res.drawable.px_planet_small, 28.dp, 82.dp) { -angle() * 1.6f + 20f }
+        Orbiting(Res.drawable.px_sparkle, 18.dp, 120.dp) { angle() * 0.8f + 100f }
+        Orbiting(Res.drawable.px_sparkle, 12.dp, 82.dp) { -angle() + 250f }
     }
 }
 
 @Composable
-private fun Orbiting(res: DrawableResource, size: androidx.compose.ui.unit.Dp, radius: androidx.compose.ui.unit.Dp, deg: Float) {
-    val rad = Math.toRadiansCompat(deg)
-    Sprite(res, size, Modifier.offset { IntOffset((radius.toPx() * cos(rad)).toInt(), (radius.toPx() * sin(rad) * 0.9f).toInt()) })
+private fun Orbiting(res: DrawableResource, size: androidx.compose.ui.unit.Dp, radius: androidx.compose.ui.unit.Dp, deg: () -> Float) {
+    Sprite(res, size, Modifier.offset {
+        val rad = Math.toRadiansCompat(deg())
+        IntOffset((radius.toPx() * cos(rad)).toInt(), (radius.toPx() * sin(rad) * 0.9f).toInt())
+    })
 }
 
 private object Math { fun toRadiansCompat(deg: Float) = deg / 180f * kotlin.math.PI.toFloat() }
