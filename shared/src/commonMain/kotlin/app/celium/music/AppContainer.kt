@@ -281,6 +281,8 @@ class AppContainer(
         // Restore the last queue (shown paused), then keep the saved copy up to date (F026).
         scope.launch {
             applyRegion()
+            // Start building Home before the first screen is drawn, so the feed is often ready on arrival.
+            if (settings.onboardingDone() && homeFeed.state.value.shelves.isEmpty()) homeFeed.refreshAfterListening()
             appearance.load()
             homeFeed.startAutoRefresh()
             syncQuietly()

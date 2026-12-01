@@ -1,5 +1,8 @@
 package app.celium.music.sources.ytmusic
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+
 import kotlinx.coroutines.sync.withLock
 
 /** A music language the user can pick (F123). [seedArtists] are well-known artists used to build mixes. */
@@ -89,7 +92,7 @@ class LanguageMixes(
 
     /** Newest albums and singles from these artists, newest year first ("New from your artists"). */
     suspend fun latestReleases(names: List<String>, max: Int = 16): List<MusicItem.Album> {
-        val all = names.flatMap { n -> artistPage(n)?.shelves.orEmpty().flatMap { it.items }.filterIsInstance<MusicItem.Album>() }
+        val all = parallel(names) { n -> artistPage(n)?.shelves.orEmpty().flatMap { it.items }.filterIsInstance<MusicItem.Album>() }
         return all.distinctBy { it.ref.browseId }.sortedByDescending { yearOf(it.subtitle) ?: 0 }.take(max)
     }
 
@@ -102,7 +105,7 @@ class LanguageMixes(
     /** Songs by artists related to [name] (for "Because you like {name}"). */
     suspend fun becauseYouLike(name: String, size: Int = 20): List<MusicItem.Song> {
         val others = related(name).take(4)
-        val songs = others.flatMap { a ->
+        val songs = parallel(others) { a ->
             // Related artists come with their id; remember it so their page isn't searched for.
             ids.put(a.title, a.ref.browseId)
             songsOf(a.title, 6)
@@ -111,10 +114,14 @@ class LanguageMixes(
     }
 
     private suspend fun mixFor(seeds: List<String>, size: Int): List<MusicItem.Song> {
-        val songs = seeds.flatMap { songsOf(it) }
+        val songs = parallel(seeds) { songsOf(it) }
         val interleaved = interleave(songs.groupBy { it.artists.firstOrNull()?.name })
         return DefaultFeed.limitArtistRuns(DefaultFeed.capPerArtist(interleaved.distinctBy { it.videoId }, 4)).take(size)
     }
+
+    /** Fetches every artist at once (not one after another) and keeps the input order. */
+    private suspend fun <A, T> parallel(items: List<A>, block: suspend (A) -> List<T>): List<T> =
+        kotlinx.coroutines.coroutineScope { items.map { async { block(it) } }.awaitAll().flatten() }
 
     /** Looks up (and caches) an artist id by name through guest search. */
     suspend fun artistId(name: String): String? {

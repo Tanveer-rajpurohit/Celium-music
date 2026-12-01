@@ -17,6 +17,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +44,7 @@ data class HomeFeedState(
  * mixes, favourite artists, related artists, history radio), ranked on the device by
  * [FeedRanker], then swapped in and saved for next launch.
  */
+@OptIn(ExperimentalCoroutinesApi::class) // Deferred.getCompleted for the early publish
 class HomeFeed(
     private val defaultFeed: DefaultFeed,
     private val mixes: LanguageMixes,
@@ -119,7 +123,7 @@ class HomeFeed(
             // A build that couldn't reach YouTube Music has only your history in it. It must never
             // replace a real feed (or the saved copy); retry a few times instead.
             for (attempt in 0 until RETRIES) {
-                val built = try { build() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                val built = try { build(::publishEarly) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 if (built != null && hasFeed(built)) {
                     builtAt = now()
                     _state.value = HomeFeedState(built, loading = false)
@@ -132,13 +136,25 @@ class HomeFeed(
             }
     }
 
+    /** Shows a first version of Home while the rest is still loading (only if it beats what's shown). */
+    private fun publishEarly(shelves: List<FeedShelf>) {
+        if (!hasFeed(shelves)) return
+        if (builtAt != 0L && hasFeed(_state.value.shelves)) return // a full feed is already on screen: wait for the new one
+        stickyQuick = shelves.firstOrNull { it.kind == FeedKind.QuickPicks }?.items.orEmpty().filterIsInstance<MusicItem.Song>()
+        _state.value = HomeFeedState(shelves, loading = true)
+    }
+
+    /** Quick picks already on screen from an early publish; kept in place when the full feed lands. */
+    private var stickyQuick: List<MusicItem.Song> = emptyList()
+
     /** True when there is more than history: guest shelves or mixes. */
     private fun hasFeed(shelves: List<FeedShelf>) = shelves.any { it.kind !in HISTORY_ONLY }
 
-    private suspend fun build(): List<FeedShelf> = coroutineScope {
+    private suspend fun build(publish: (List<FeedShelf>) -> Unit = {}): List<FeedShelf> = coroutineScope {
+        val started = kotlin.time.TimeSource.Monotonic.markNow()
+        stickyQuick = emptyList()
         val t = now()
         val favourites = settings.favouriteArtists()
-        val guest = async { lastSnapshot() }
         val plays = library.playsSince(t - 400L * DAY)
         val liked = library.liked.first()
         // Variety changes every half hour (each rebuild), not once a day.
@@ -160,10 +176,22 @@ class HomeFeed(
         val taste = (topArtists + favourites).distinct().take(8)
         val personal = async { withTimeoutOrNull(PERSONAL_TIMEOUT * 2) { personalMixes(taste, topArtists.getOrNull(1), plays, t) } ?: PersonalMixes() }
 
-        val snap = guest.await()
+        fun <T> Deferred<T>.now(empty: T): T = if (isCompleted) getCompleted() else empty
+        fun partial(base: List<FeedShelf>) =
+            compose(base, profile, plays, because.now(emptyList()), anchor, releases.now(emptyList()), daily.now(emptyList()), t, personal.now(PersonalMixes()))
+        // Guest pages stream in: show Home once the core pages are in (or after EARLY_MS, whatever has arrived).
+        var shown = false
+        val snap = lastSnapshot { part ->
+            // Explore, charts and your language mixes make a full-looking Home; top songs and "Made for you" follow.
+            val core = part.sources.filter { it.id == DefaultFeed.EXPLORE || it.id == DefaultFeed.CHARTS || it.id.startsWith("lang:") }
+            val coreReady = core.isNotEmpty() && core.none { it.loading }
+            if (!shown && part.shelves.isNotEmpty() && (coreReady || started.elapsedNow().inWholeMilliseconds >= EARLY_MS)) { publish(partial(part.shelves)); shown = true }
+        }
         val base = snap?.shelves.orEmpty()
         // Nothing from YouTube Music: fail instead of building a page out of history alone.
         if (base.isEmpty()) return@coroutineScope emptyList()
+        // Guest pages are in: show Home now, and add the slower personal mixes when they're ready.
+        if (listOf(because, releases, daily, personal).any { !it.isCompleted }) publish(partial(base))
         compose(base, profile, plays, because.await(), anchor, releases.await(), daily.await(), t, personal.await())
     }
 
@@ -180,29 +208,32 @@ class HomeFeed(
         val relatedNames = relatedArtists.mapValues { (_, list) -> list.map { it.title }.toSet() }
         val clusters = TasteMixes.clusters(taste, relatedNames)
         val tasteSet = taste.map { it.lowercase() }.toSet()
-        val daily = clusters.map { group ->
+        val dailyJobs = clusters.map { group ->
             async {
-                val own = group.flatMap { orEmpty { mixes.songsOf(it, 8) } }
+                val own = group.map { async { orEmpty { mixes.songsOf(it, 8) } } }.awaitAll().flatten()
                 val near = group.flatMap { a -> relatedArtists[a].orEmpty().filter { it.title.lowercase() !in tasteSet }.take(2) }
-                    .distinctBy { it.ref.browseId }.flatMap { orEmpty { mixes.songsOfArtist(it, 4) } }
+                    .distinctBy { it.ref.browseId }.map { async { orEmpty { mixes.songsOfArtist(it, 4) } } }.awaitAll().flatten()
                 TasteMixes.subtitle(group) to (own + near).distinctBy { it.videoId }
             }
-        }.map { it.await() }.filter { it.second.size >= 8 }
+        }
         // Discover Weekly: related artists you don't play yet, songs you've never heard.
         val played = plays.map { it.song.videoId }.toSet()
         val fresh = relatedArtists.values.flatten().filter { it.title.lowercase() !in tasteSet }.distinctBy { it.ref.browseId }
             .shuffled(kotlin.random.Random(TasteMixes.week(t))).take(8)
-        val discover = fresh.map { a -> async { orEmpty { mixes.songsOfArtist(a, 5) } } }.flatMap { it.await() }
-            .filter { it.videoId !in played }.distinctBy { it.videoId }
-        val moreLike = second?.let { s -> s to orEmpty { mixes.becauseYouLike(s) } }?.takeIf { it.second.size >= 6 }
+        val discoverJobs = fresh.map { a -> async { orEmpty { mixes.songsOfArtist(a, 5) } } }
+        val moreLikeJob = async { second?.let { s -> s to orEmpty { mixes.becauseYouLike(s) } }?.takeIf { it.second.size >= 6 } }
+        // Mixes, Discover Weekly and "More like" load at the same time, not one after another.
+        val daily = dailyJobs.awaitAll().filter { it.second.size >= 8 }
+        val discover = discoverJobs.awaitAll().flatten().filter { it.videoId !in played }.distinctBy { it.videoId }
+        val moreLike = moreLikeJob.await()
         PersonalMixes(daily, discover, moreLike)
     }
 
     /** Waits for every guest source to finish (or fail) and returns that final snapshot. */
-    private suspend fun lastSnapshot(): FeedSnapshot? {
+    private suspend fun lastSnapshot(onPartial: (FeedSnapshot) -> Unit = {}): FeedSnapshot? {
         guestCache?.takeIf { now() - it.first < GUEST_TTL }?.let { return it.second }
         var last: FeedSnapshot? = null
-        withTimeoutOrNull(GUEST_TIMEOUT) { defaultFeed.load().collect { last = it } }
+        withTimeoutOrNull(GUEST_TIMEOUT) { defaultFeed.load().collect { last = it; onPartial(it) } }
         val got = last?.takeIf { it.shelves.isNotEmpty() }
         if (got != null) {
             lastGoodGuest = got
@@ -266,9 +297,11 @@ class HomeFeed(
                 cands(trending, Source.Trending) + cands(top, Source.Chart) + cands(familiar, Source.History),
             profile, QUICK_POOL,
         )
-        quickPool = quick
+        // Songs already shown by an early publish stay first, so Quick picks don't jump while you look.
+        val pool = (stickyQuick + quick).distinctBy { it.videoId }.take(QUICK_POOL)
+        quickPool = pool
         quickOffset = 0
-        if (quick.size >= 4) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", quick.take(QUICK_SHOWN), id = "quick")
+        if (pool.size >= 4) out += FeedShelf(FeedKind.QuickPicks, "Quick picks", pool.take(QUICK_SHOWN), id = "quick")
 
         TasteMixes.aroundThisHour(plays, localHourOf(t), ::localHourOf).takeIf { it.size >= 4 }?.let {
             out += FeedShelf(FeedKind.TimeOfDay, TasteMixes.partOfDay(localHourOf(t)), it, id = "time_of_day")
@@ -304,6 +337,8 @@ class HomeFeed(
     companion object {
         private const val DAY = 86_400_000L
         private const val GUEST_TIMEOUT = 30_000L
+        /** After this long, Home shows whatever guest shelves have arrived rather than a skeleton. */
+        private const val EARLY_MS = 2_500L
         private const val RETRIES = 3
         private val HISTORY_ONLY = setOf(FeedKind.RecentlyPlayed, FeedKind.OnRepeat, FeedKind.Rediscover, FeedKind.TimeOfDay)
         private const val PERSONAL_TIMEOUT = 12_000L

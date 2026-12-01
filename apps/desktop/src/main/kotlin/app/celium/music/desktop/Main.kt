@@ -36,7 +36,11 @@ fun main() {
     val debugNetwork = System.getProperty("celium.debugNetwork") == "true"
     val container = AppContainer(
         database = createDesktopDatabase(),
-        httpEngine = OkHttp.create(),
+        httpEngine = OkHttp.create {
+            // Home loads ~30 pages from one host at launch. OkHttp's default of 5 per host queued
+            // most of them; HTTP/2 carries them all on one connection, so let them run together.
+            config { dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 16; maxRequests = 64 }) }
+        },
         io = Dispatchers.IO,
         audioPlayer = VlcAudioPlayer.createOrNull() ?: UnavailableAudioPlayer(),
         isDebug = System.getProperty("celium.debug") != "false",
