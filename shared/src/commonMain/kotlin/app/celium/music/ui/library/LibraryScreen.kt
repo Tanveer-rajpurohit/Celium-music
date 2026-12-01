@@ -60,6 +60,7 @@ fun LibraryScreen(
     onOpenSettings: () -> Unit = {},
     onShuffle: (List<MusicItem.Song>) -> Unit = {},
     onImport: () -> Unit = {},
+    onImportSpotify: () -> Unit = {},
     onOpenStats: () -> Unit = {},
     downloads: List<MusicItem.Song> = emptyList(),
     downloading: List<app.celium.music.data.DownloadProgress> = emptyList(),
@@ -87,7 +88,8 @@ fun LibraryScreen(
             LibraryTab.Playlists -> {
                 item { Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     ActionButton("New playlist", icon = app.celium.music.ui.components.Icon.Plus, onClick = onNewPlaylist)
-                    ActionButton("Import from link", icon = app.celium.music.ui.components.Icon.Share, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onImport)
+                    ActionButton("Import from YouTube", icon = app.celium.music.ui.components.Icon.Share, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onImport)
+                    ActionButton("Import from Spotify", icon = app.celium.music.ui.components.Icon.Share, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onImportSpotify)
                     ActionButton("Your stats", icon = app.celium.music.ui.components.Icon.Sparkle, style = app.celium.music.ui.components.ButtonStyle.Glass, onClick = onOpenStats)
                 } }
                 if (playlists.isEmpty()) item { Empty("No playlists yet. Create one, import one from a link, or tap ⋮ on any song and choose Add to playlist.") }

@@ -40,6 +40,12 @@ interface AudioPlayer {
     fun setSpeed(speed: Float) = Unit
     /** Skip silent parts (quiet intros/outros). */
     fun setSkipSilence(on: Boolean) = Unit
+    /** Equaliser presets the device offers (empty = no equaliser here). */
+    val equalizerPresets: List<String> get() = emptyList()
+    /** Index into [equalizerPresets], or null to switch the equaliser off. */
+    fun setEqualizer(preset: Int?) = Unit
+    /** Bass boost strength 0–1000 (0 = off); ignored where unsupported. */
+    fun setBassBoost(strength: Int) = Unit
     fun stop()
     fun release()
 }

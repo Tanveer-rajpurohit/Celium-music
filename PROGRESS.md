@@ -3,8 +3,15 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Current build: **0.10.0** (versionCode 11), app name **Sona**. Phone checklist: `docs/TESTING-0.10.0.md`.
+- Current build: **0.11.0** (versionCode 12), app name **Sona**. Test steps were given in chat.
 - Feature counts: see `features.json` (partial = verified on desktop/unit tests, phone pending).
+
+---
+
+## 2026-12-01: Session 3 (continued: APK 0.11.0)
+**Done:** YouTube Music lyrics fallback (LyricsPageTest), equaliser + bass boost (Android audiofx; VLC presets on desktop), fade between songs (fade out/in, not overlap), ListenBrainz scrobbling with the user's token (ListenBrainzTest), Spotify playlist/album import from a public link via the embed page + YouTube Music matching (SpotifyImportTest), multi-select language editor, Connections settings page.
+
+**Not verifiable here:** open.spotify.com and api.listenbrainz.org are blocked from the cloud box; both need the phone. **Not done:** true crossfade (two players), YouTube / Spotify account sign-in and sync, Last.fm (needs API key), Google Drive backup (needs OAuth client).
 
 ---
 

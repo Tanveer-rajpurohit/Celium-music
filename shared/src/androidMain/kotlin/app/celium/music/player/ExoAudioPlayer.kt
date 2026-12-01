@@ -51,7 +51,35 @@ class ExoAudioPlayer(
         .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()
-        .also { it.addListener(exoListener()) }
+        .also {
+            it.addListener(exoListener())
+            // A fixed audio session so the system equaliser and bass boost can attach to it.
+            it.audioSessionId = androidx.media3.common.util.Util.generateAudioSessionIdV21(context)
+        }
+
+    private val equalizer: android.media.audiofx.Equalizer? by lazy {
+        try { android.media.audiofx.Equalizer(0, exo.audioSessionId) } catch (e: RuntimeException) { null } // not supported on this device
+    }
+    private val bass: android.media.audiofx.BassBoost? by lazy {
+        try { android.media.audiofx.BassBoost(0, exo.audioSessionId) } catch (e: RuntimeException) { null }
+    }
+
+    override val equalizerPresets: List<String>
+        get() = equalizer?.let { eq -> (0 until eq.numberOfPresets).map { eq.getPresetName(it.toShort()) } }.orEmpty()
+
+    override fun setEqualizer(preset: Int?) {
+        main.launch {
+            val eq = equalizer ?: return@launch
+            if (preset == null) { eq.enabled = false } else { eq.usePreset(preset.toShort()); eq.enabled = true }
+        }
+    }
+
+    override fun setBassBoost(strength: Int) {
+        main.launch {
+            val b = bass ?: return@launch
+            if (strength <= 0) b.enabled = false else { if (b.strengthSupported) b.setStrength(strength.coerceIn(0, 1000).toShort()); b.enabled = true }
+        }
+    }
 
     /** Player given to the MediaSession: Next/Previous always enabled and sent to the controller. */
     val sessionPlayer: Player = object : ForwardingPlayer(exo) {

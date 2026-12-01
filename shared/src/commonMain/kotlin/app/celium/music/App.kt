@@ -81,6 +81,7 @@ private sealed interface Route {
     data object Queue : Route
     data object Welcome : Route
     data object Languages : Route
+    data object EditLanguages : Route
     data object Artists : Route
     data object Player : Route
     data object Settings : Route
@@ -140,6 +141,8 @@ private fun AppContent(container: AppContainer) {
     }
     val downloadError by container.downloads.lastError.collectAsState()
     LaunchedEffect(downloadError) { downloadError?.let { showToast(it); container.downloads.clearError() } }
+    val scrobbleError by container.scrobbleError.collectAsState()
+    LaunchedEffect(scrobbleError) { scrobbleError?.let { showToast(it); container.scrobbleError.value = null } }
     val likedIds = remember(likedSongs) { likedSongs.map { it.videoId }.toSet() }
     @Suppress("DEPRECATION") val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
 
@@ -174,7 +177,7 @@ private fun AppContent(container: AppContainer) {
     val nowPlaying by container.playback.nowPlaying.collectAsStateWithLifecycle()
     val safe = WindowInsets.safeDrawing.asPaddingValues()
     val route = stack.last()
-    val fullScreen = route == Route.Player || route == Route.Lyrics || route == Route.Welcome || route == Route.Languages || route == Route.Artists
+    val fullScreen = route == Route.Player || route == Route.Lyrics || route == Route.Welcome || route == Route.Languages || route == Route.EditLanguages || route == Route.Artists
     val bottomPad = Size.tabBar + Space.m + (if (nowPlaying != null) Size.nowPlayingBar + Space.s else 0.dp)
     val content = PaddingValues(top = safe.calculateTopPadding() + Space.m, bottom = safe.calculateBottomPadding() + bottomPad)
 
@@ -212,6 +215,12 @@ private fun AppContent(container: AppContainer) {
         ) { nav -> val route = nav.route
         when (route) {
             Route.Welcome -> app.celium.music.ui.onboarding.WelcomeScreen { stack.removeLast(); stack.add(Route.Languages) }
+            Route.EditLanguages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
+                uiScope.launch {
+                    codes?.let { container.settings.setLanguages(it); container.homeFeed.invalidate(); container.homeFeed.refresh(); showToast("Languages saved. Home is refreshing.") }
+                    stack.removeLast()
+                }
+            }
             Route.Languages -> LanguageScreen(startLangs ?: emptyList()) { codes ->
                 uiScope.launch {
                     codes?.let { container.settings.setLanguages(it) }
@@ -267,7 +276,9 @@ private fun AppContent(container: AppContainer) {
             Route.Settings -> SettingsScreen(container, content, onBack = { stack.removeLast() }, onFeedChanged = { container.homeFeed.invalidate(); container.homeFeed.refresh() }, onToast = { showToast(it) },
                 onEditArtists = { uiScope.launch { pickLangs = container.settings.languages(container.region); pickArtists = container.settings.favouriteArtists(); stack.add(Route.Artists) } },
                 onOpenDiagnostics = if (container.isDebug) ({ stack.add(Route.Diagnostics) }) else null,
-                onMenu = { title, actions -> menu = Menu.Generic(title, actions) })
+                onMenu = { title, actions -> menu = Menu.Generic(title, actions) },
+                onPrompt = { title, initial, done -> prompt = Prompt(title, initial, "Save", done) },
+                onEditLanguages = { uiScope.launch { startLangs = container.settings.languages(container.region); stack.add(Route.EditLanguages) } })
             is Route.Songs -> app.celium.music.ui.home.SongListScreen(
                 route.list, content, onBack = { stack.removeLast() }, onPlay = play, onShuffle = shuffle, onMore = longPress, onSwipePlayNext = swipePlayNext,
                 onDownloadAll = downloadAll,
@@ -282,6 +293,25 @@ private fun AppContent(container: AppContainer) {
                 onUnlike = { s -> uiScope.launch { library.setLiked(s, false) }; showToast("Removed from Liked") { uiScope.launch { library.setLiked(s, true) } } },
                 onClearHistory = { uiScope.launch { library.clearHistory() }; showToast("History cleared") },
                 onOpenStats = { stack.add(Route.Stats) },
+                onImportSpotify = {
+                    prompt = Prompt("Paste a Spotify playlist or album link", "", "Import") { link ->
+                        showToast("Reading the Spotify playlist…")
+                        uiScope.launch {
+                            try {
+                                val (name, found, total) = container.importSpotify(link)
+                                showToast("Imported \"$name\" · found $found of $total songs on YouTube Music")
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: IllegalArgumentException) {
+                                showToast(e.message ?: "That isn't a Spotify playlist link.")
+                            } catch (e: IllegalStateException) {
+                                showToast(e.message ?: "Couldn't import that playlist.")
+                            } catch (e: Exception) {
+                                showToast("Couldn't reach Spotify. Check your connection and try again.")
+                            }
+                        }
+                    }
+                },
                 downloads = downloadedSongs,
                 downloading = downloadingNow.values.toList(),
                 onRemoveDownload = { s -> uiScope.launch { container.downloads.remove(s.videoId) }; showToast("Download deleted") },

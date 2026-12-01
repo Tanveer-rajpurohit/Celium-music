@@ -104,12 +104,19 @@ class LrcLib(private val http: HttpClient, private val baseUrl: String = "https:
 }
 
 /** Loads lyrics and keeps recent results in memory (a DB cache comes later). */
-class LyricsRepository(private val lrclib: LrcLib) {
+/**
+ * Lyrics with fallbacks: LRCLIB first (synced when it has them), then [fallback] (YouTube Music's
+ * own plain lyrics for the song) when LRCLIB has nothing or can't be reached.
+ */
+class LyricsRepository(private val lrclib: LrcLib, private val fallback: (suspend (key: String) -> Lyrics?)? = null) {
     private val cache = LinkedHashMap<String, Lyrics>()
 
     suspend fun lyrics(key: String, title: String, artist: String, durationSec: Int?): Lyrics {
         cache[key]?.let { return it }
-        val result = try { lrclib.find(title, artist, durationSec) } catch (e: CancellationException) { throw e } catch (e: Exception) { return Lyrics.NotFound }
+        val primary = try { lrclib.find(title, artist, durationSec) } catch (e: CancellationException) { throw e } catch (e: Exception) { Lyrics.NotFound }
+        val result = if (primary == Lyrics.NotFound && fallback != null) {
+            try { fallback.invoke(key) ?: Lyrics.NotFound } catch (e: CancellationException) { throw e } catch (e: Exception) { Lyrics.NotFound }
+        } else primary
         cache[key] = result
         while (cache.size > 100) cache.remove(cache.keys.first())
         return result

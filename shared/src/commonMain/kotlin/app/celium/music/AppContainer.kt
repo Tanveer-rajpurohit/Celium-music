@@ -110,12 +110,24 @@ class AppContainer(
     val queueStore = QueueStore(database, settings, io)
 
     /** Synced lyrics from LRCLIB (plain client, no YouTube headers or cookies). */
-    val lyrics by lazy { app.celium.music.sources.lyrics.LyricsRepository(app.celium.music.sources.lyrics.LrcLib(imageHttp)) }
+    val lyrics by lazy {
+        app.celium.music.sources.lyrics.LyricsRepository(app.celium.music.sources.lyrics.LrcLib(imageHttp)) { videoId ->
+            guestBrowse.lyrics(videoId)?.let { (text, credit) ->
+                app.celium.music.sources.lyrics.Lyrics.Plain(text, listOfNotNull("YouTube Music", credit?.removePrefix("Source: ")).joinToString(" · "))
+            }
+        }
+    }
 
     /** Offline downloads (F102): guest lane only, stored in [downloadsDir]. */
     val downloads by lazy {
         app.celium.music.data.DownloadRepository(database, io, downloadsDir, guestHttp, { id -> streamResolver.resolve(id) }, scope) { Clock.System.now().toEpochMilliseconds() }
     }
+
+    /** Last scrobble failure, shown once as a toast. */
+    val scrobbleError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** Optional ListenBrainz scrobbling with the user's own token. */
+    val listenBrainz by lazy { app.celium.music.data.ListenBrainz(imageHttp) { settings.listenBrainzToken() } }
 
     /** Likes, local playlists and play history (no account needed). */
     val library = LibraryRepository(database, io) { Clock.System.now().toEpochMilliseconds() }
@@ -165,6 +177,40 @@ class AppContainer(
     }
 
     /**
+     * Imports a public Spotify playlist or album (metadata from Spotify's embed page, no login) by
+     * finding each track on YouTube Music as a guest. Returns the name, matched and total counts.
+     */
+    suspend fun importSpotify(link: String, onProgress: (Int, Int) -> Unit = { _, _ -> }): Triple<String, Int, Int> {
+        val (kind, id) = app.celium.music.sources.spotify.SpotifyImport.parseLink(link)
+            ?: throw IllegalArgumentException("That doesn't look like a Spotify playlist or album link.")
+        val list = app.celium.music.sources.spotify.SpotifyImport.fetch(imageHttp, kind, id)
+        val matched = mutableListOf<app.celium.music.sources.ytmusic.MusicItem.Song>()
+        list.tracks.forEachIndexed { i, t ->
+            matchOnYouTubeMusic(t.title, t.artist, t.durationMs)?.let { matched += it }
+            onProgress(i + 1, list.tracks.size)
+        }
+        if (matched.isEmpty()) throw IllegalStateException("None of those songs were found on YouTube Music.")
+        val pl = library.createPlaylist(list.name)
+        library.setTracks(pl, matched.distinctBy { it.videoId })
+        return Triple(list.name, matched.size, list.tracks.size)
+    }
+
+    /** Best YouTube Music song for a title + artist: same lead artist and a close duration win. */
+    private suspend fun matchOnYouTubeMusic(title: String, artist: String, durationMs: Long?): app.celium.music.sources.ytmusic.MusicItem.Song? {
+        val songs = try { guestBrowse.search("$title $artist").shelves.flatMap { it.items }.filterIsInstance<app.celium.music.sources.ytmusic.MusicItem.Song>() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return null }
+        val lead = artist.substringBefore(',').trim().lowercase()
+        return songs.take(8).maxByOrNull { s ->
+            var score = 0
+            if (s.artists.any { it.name.lowercase() == lead }) score += 4
+            if (s.title.lowercase().contains(title.lowercase().substringBefore(" (").substringBefore(" -"))) score += 3
+            if (!s.isVideo) score += 1
+            val d = s.durationSec?.times(1000L); if (d != null && durationMs != null && kotlin.math.abs(d - durationMs) < 5_000) score += 2
+            score
+        }?.takeIf { s -> s.artists.any { it.name.lowercase() == lead } || s.title.lowercase().contains(title.lowercase().take(12)) }
+    }
+
+    /**
      * "Not interested" (F086): never recommend this song (or this artist) again. Drops it from
      * upcoming suggestions and refreshes Home.
      */
@@ -194,6 +240,9 @@ class AppContainer(
             playback.normalize = settings.normalize()
             audioPlayer.setSpeed(settings.speed())
             audioPlayer.setSkipSilence(settings.skipSilence())
+            audioPlayer.setEqualizer(settings.equalizer())
+            playback.fadeMs = settings.fadeMs()
+            audioPlayer.setBassBoost(settings.bassBoost())
             runCatching { queueStore.load() }.getOrNull()?.let { playback.restore(it.queue, it.positionMs) }
             playback.onPersist = { q, pos -> scope.launch { runCatching { queueStore.save(q, pos) } } }
             playback.onClear = { scope.launch { runCatching { queueStore.clear() } } }
@@ -201,6 +250,10 @@ class AppContainer(
             playback.onPlayFinished = { song, startedAt, ms, completed, reason ->
                 if (ms > 0) scope.launch {
                     runCatching { library.recordPlay(song, startedAt, ms, completed, reason) }
+                    if (listenBrainz.counts(ms, song.durationSec, completed)) {
+                        val err = try { listenBrainz.submit(song, startedAt) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Couldn't reach ListenBrainz; this listen wasn't sent." }
+                        err?.let { scrobbleError.value = it }
+                    }
                     // Every few songs, refresh Home quietly so it follows what you listen to.
                     if (completed) { finished++; profileCache = null; homeFeed.refreshIfStale() }
                 }

@@ -86,6 +86,18 @@ class GuestBrowse(
         return parseSuggestions(post("music/get_search_suggestions", visitor, body))
     }
 
+    /**
+     * YouTube Music's own lyrics for a song (plain text) and their credit line, or null when the
+     * song has none. Two guest requests: `next` gives the lyrics page id, `browse` the text.
+     */
+    suspend fun lyrics(videoId: String): Pair<String, String?>? {
+        val visitor = sessions.current().visitorData
+        val next = post("next", visitor, GuestJson.encodeToString(NextBody.serializer(), NextBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), videoId, "RDAMVM$videoId")))
+        val id = lyricsBrowseId(next) ?: return null
+        val body = GuestJson.encodeToString(BrowseBody.serializer(), BrowseBody(ClientConfig.WEB_REMIX.guestContext(visitor, hl(), gl()), id))
+        return parseLyricsPage(post("browse", visitor, body))
+    }
+
     /** "Up next" radio for a song (guest). Used for autoplay when the queue ends (F021). */
     suspend fun radio(videoId: String): List<MusicItem.Song> {
         val visitor = sessions.current().visitorData
@@ -113,3 +125,16 @@ fun parseSuggestions(json: String): List<String> =
     GuestJson.parseToJsonElement(json)["contents"].arr.flatMap { it["searchSuggestionsSectionRenderer"]["contents"].arr }
         .mapNotNull { it["searchSuggestionRenderer"]["suggestion"].runsText() }
         .distinct()
+
+private val LYRICS_ID = Regex(""""browseId":"(MPLY[A-Za-z0-9_-]+)"""")
+
+/** The lyrics page id (MPLY…) from a `next` response, if the song has lyrics. */
+fun lyricsBrowseId(nextJson: String): String? = LYRICS_ID.find(nextJson)?.groupValues?.get(1)
+
+/** Lyrics text and credit ("Source: …") from a lyrics browse page. */
+fun parseLyricsPage(json: String): Pair<String, String?>? {
+    val root = GuestJson.parseToJsonElement(json)
+    val shelf = root["contents"]["sectionListRenderer"]["contents"].arr.firstNotNullOfOrNull { it["musicDescriptionShelfRenderer"].obj } ?: return null
+    val text = shelf["description"].runsText()?.takeIf { it.isNotBlank() } ?: return null
+    return text to shelf["footer"].runsText()
+}

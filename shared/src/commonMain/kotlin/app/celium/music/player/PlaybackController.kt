@@ -72,8 +72,27 @@ class PlaybackController(
     /** Even out loudness between songs using YouTube's loudnessDb (F025). */
     var normalize: Boolean = true
 
+    /**
+     * Fade between songs (ms, 0 = off): the end of a song fades out and the next fades in, so
+     * transitions are soft. Not an overlap (that would need a second player).
+     */
+    var fadeMs: Long = 0
+        set(v) { field = v; if (v <= 0 && _sleep.value == null) player.setVolume(1f) }
+
     init {
         player.setListener(this)
+        // Song-transition fades follow the play position.
+        scope.launch {
+            var last = 1f
+            player.state.collect { p ->
+                val f = fadeMs
+                if (f <= 0 || _sleep.value != null || p.status != PlaybackStatus.Playing || p.durationMs <= 0) return@collect
+                val out = (p.durationMs - p.positionMs).let { if (it < f) it.toFloat() / f else 1f }
+                val inn = p.positionMs.let { if (it < f / 2) it.toFloat() / (f / 2) else 1f }
+                val v = minOf(out, inn).coerceIn(0.05f, 1f)
+                if (kotlin.math.abs(v - last) > 0.02f || (v == 1f && last != 1f)) { player.setVolume(v); last = v }
+            }
+        }
         // Save the queue whenever it changes.
         scope.launch { session.collect { s -> if (!s.queue.isEmpty) onPersist?.invoke(s.queue, player.state.value.positionMs) } }
         // Save the position every ~5 s of playback and on pause.

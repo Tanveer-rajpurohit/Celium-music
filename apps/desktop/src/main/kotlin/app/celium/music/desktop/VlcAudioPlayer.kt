@@ -64,6 +64,10 @@ class VlcAudioPlayer private constructor(private val factory: MediaPlayerFactory
     override fun resume() = mp.submit { mp.controls().setPause(false) }
     override fun seekTo(positionMs: Long) = mp.submit { mp.controls().setTime(positionMs) }
     override fun setVolume(volume: Float) { userVolume = volume.coerceIn(0f, 1f); mp.submit { applyVolume() } }
+    override val equalizerPresets: List<String> by lazy { factory.equalizer().presets() }
+    override fun setEqualizer(preset: Int?) = mp.submit {
+        mp.audio().setEqualizer(preset?.let { equalizerPresets.getOrNull(it) }?.let { factory.equalizer().newEqualizer(it) })
+    }
     override fun setSpeed(speed: Float) = mp.submit { mp.controls().setRate(speed.coerceIn(0.5f, 2f)) }
     override fun stop() = mp.submit { mp.controls().stop() }
     override fun release() { mp.release(); factory.release() }

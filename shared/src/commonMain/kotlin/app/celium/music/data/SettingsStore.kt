@@ -50,6 +50,21 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
     suspend fun skipSilence(): Boolean = get(SKIP_SILENCE) == "true"
     suspend fun setSkipSilence(on: Boolean) = put(SKIP_SILENCE, on.toString())
 
+    /** ListenBrainz user token (secret; never logged), or null. */
+    suspend fun listenBrainzToken(): String? = get(LB_TOKEN)?.takeIf { it.isNotBlank() }
+    suspend fun setListenBrainzToken(t: String?) = put(LB_TOKEN, t.orEmpty())
+    suspend fun listenBrainzUser(): String? = get(LB_USER)?.takeIf { it.isNotBlank() }
+    suspend fun setListenBrainzUser(u: String?) = put(LB_USER, u.orEmpty())
+
+    suspend fun fadeMs(): Long = get(FADE)?.toLongOrNull() ?: 0L
+    suspend fun setFadeMs(v: Long) = put(FADE, v.toString())
+
+    /** Equaliser preset index, or null = off. */
+    suspend fun equalizer(): Int? = get(EQ)?.toIntOrNull()
+    suspend fun setEqualizer(preset: Int?) = put(EQ, preset?.toString().orEmpty())
+    suspend fun bassBoost(): Int = get(BASS)?.toIntOrNull() ?: 0
+    suspend fun setBassBoost(v: Int) = put(BASS, v.toString())
+
     suspend fun regionOverride(): String? = get(REGION)
     suspend fun setRegion(code: String?) = put(REGION, code.orEmpty())
 
@@ -83,5 +98,10 @@ class SettingsStore(private val db: CeliumDatabase, private val io: CoroutineDis
         const val NOT_INTERESTED = "not_interested"
         const val SPEED = "speed"
         const val SKIP_SILENCE = "skip_silence"
+        const val EQ = "equalizer"
+        const val FADE = "fade_ms"
+        const val LB_TOKEN = "listenbrainz_token"
+        const val LB_USER = "listenbrainz_user"
+        const val BASS = "bass_boost"
     }
 }

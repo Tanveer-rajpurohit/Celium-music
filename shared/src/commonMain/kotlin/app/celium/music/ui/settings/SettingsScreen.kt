@@ -60,7 +60,7 @@ private val REGIONS = listOf("" to "Device", "IN" to "India", "US" to "United St
 
 private enum class Page(val title: String, val icon: Icon) {
     Appearance("Appearance", Icon.Palette), Music("Your music", Icon.Sparkle), Playback("Playback", Icon.Play),
-    Lyrics("Lyrics", Icon.Lyrics), Storage("Storage & downloads", Icon.Download), About("About", Icon.Album),
+    Lyrics("Lyrics", Icon.Lyrics), Connections("Connections", Icon.Radio), Storage("Storage & downloads", Icon.Download), About("About", Icon.Album),
 }
 
 /**
@@ -79,6 +79,9 @@ fun SettingsScreen(
     onEditArtists: () -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
     onMenu: (String, List<SheetAction>) -> Unit = { _, _ -> },
+    /** Asks for text (title, initial value) and returns it to the callback. */
+    onPrompt: (String, String, (String) -> Unit) -> Unit = { _, _, _ -> },
+    onEditLanguages: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val look by c.appearance.state.collectAsState()
@@ -91,7 +94,11 @@ fun SettingsScreen(
     var autoplay by remember { mutableStateOf(true) }
     var speed by remember { mutableStateOf(1f) }
     var skipSilence by remember { mutableStateOf(false) }
+    var eq by remember { mutableStateOf<Int?>(null) }
+    var bass by remember { mutableStateOf(0) }
+    var fade by remember { mutableStateOf(0L) }
     var favs by remember { mutableStateOf<List<String>>(emptyList()) }
+    var lbUser by remember { mutableStateOf<String?>(null) }
     var showLicense by remember { mutableStateOf(false) }
     val downloadBytes by c.downloads.totalBytes.collectAsState(0L)
     LaunchedEffect(Unit) {
@@ -100,7 +107,9 @@ fun SettingsScreen(
         wifi = c.settings.quality(metered = false); mobile = c.settings.quality(metered = true)
         normalize = c.settings.normalize(); autoplay = c.settings.autoplay()
         speed = c.settings.speed(); skipSilence = c.settings.skipSilence()
+        eq = c.settings.equalizer(); bass = c.settings.bassBoost(); fade = c.settings.fadeMs()
         favs = c.settings.favouriteArtists()
+        lbUser = c.settings.listenBrainzUser()
     }
     BackHandler(enabled = page != null) { page = null }
 
@@ -116,7 +125,8 @@ fun SettingsScreen(
                     Page.Appearance to "${look.theme.label} · ${if (look.dynamicAccent) "Album colours" else look.accent.label} · ${look.font.label}",
                     Page.Music to "${langs.mapNotNull(Languages::byCode).joinToString { it.label }}${if (favs.isNotEmpty()) " · ${favs.size} artists" else ""}",
                     Page.Playback to "${wifi.label.substringBefore(" (")} on Wi-Fi · ${if (speed == 1f) "Normal speed" else "${speed}x"}",
-                    Page.Lyrics to "Text size ${(look.lyricsScale * 100).toInt()}% · LRCLIB",
+                    Page.Lyrics to "Text size ${(look.lyricsScale * 100).toInt()}% · LRCLIB, YouTube Music",
+                    Page.Connections to (lbUser?.let { "ListenBrainz: $it" } ?: "ListenBrainz scrobbling"),
                     Page.Storage to "Downloads use ${formatBytes(downloadBytes)}",
                     Page.About to "$APP_NAME ${c.appVersion}",
                 )
@@ -141,15 +151,7 @@ fun SettingsScreen(
             }
             Page.Music -> {
                 heading("Taste")
-                item { Row("Languages", langs.mapNotNull(Languages::byCode).joinToString { it.label }) {
-                    onMenu("Languages (tap to add or remove)", Languages.ALL.map { l ->
-                        SheetAction(if (l.code in langs) Icon.Check else Icon.Plus, "${l.label} · ${l.native}") {
-                            val next = if (l.code in langs) (langs - l.code).ifEmpty { langs } else langs + l.code
-                            langs = next
-                            scope.launch { c.settings.setLanguages(next); onFeedChanged(); onToast("Languages saved. Home is refreshing.") }
-                        }
-                    })
-                } }
+                item { Row("Languages", langs.mapNotNull(Languages::byCode).joinToString { it.label }, onClick = onEditLanguages) }
                 item { Row("Favourite artists", if (favs.isEmpty()) "None picked yet" else favs.take(4).joinToString() + if (favs.size > 4) " +${favs.size - 4}" else "", onClick = onEditArtists) }
                 item { Row("Region", REGIONS.firstOrNull { it.first == region }?.second ?: "Device") {
                     choose("Region for charts", REGIONS, { it.second }, REGIONS.firstOrNull { it.first == region } ?: REGIONS.first()) { (code, name) ->
@@ -171,7 +173,22 @@ fun SettingsScreen(
                         speed = v; c.audioPlayer.setSpeed(v); scope.launch { c.settings.setSpeed(v) }
                     }
                 } }
+                item { Row("Fade between songs", if (fade == 0L) "Off" else "${fade / 1000} s") {
+                    choose("Fade between songs", listOf(0L, 2_000L, 4_000L, 6_000L, 8_000L), { if (it == 0L) "Off" else "${it / 1000} seconds" }, fade) { v ->
+                        fade = v; c.playback.fadeMs = v; scope.launch { c.settings.setFadeMs(v) }
+                    }
+                } }
                 item { Toggle("Skip silence", "Cuts quiet gaps in songs", skipSilence) { v -> skipSilence = v; c.audioPlayer.setSkipSilence(v); scope.launch { c.settings.setSkipSilence(v) } } }
+                val presets = c.audioPlayer.equalizerPresets
+                heading("Sound")
+                if (presets.isEmpty()) item { Note("This device doesn't offer an equaliser to apps.") }
+                else item { Row("Equaliser", eq?.let { presets.getOrNull(it) } ?: "Off") {
+                    val options: List<Int?> = listOf<Int?>(null) + presets.indices.toList()
+                    choose("Equaliser", options, { i -> i?.let { presets[it] } ?: "Off" }, eq) { v -> eq = v; c.audioPlayer.setEqualizer(v); scope.launch { c.settings.setEqualizer(v) } }
+                } }
+                item { Row("Bass boost", when (bass) { 0 -> "Off"; in 1..400 -> "Light"; in 401..750 -> "Medium"; else -> "Strong" }) {
+                    choose("Bass boost", listOf(0, 300, 600, 1000), { when (it) { 0 -> "Off"; 300 -> "Light"; 600 -> "Medium"; else -> "Strong" } }, bass) { v -> bass = v; c.audioPlayer.setBassBoost(v); scope.launch { c.settings.setBassBoost(v) } }
+                } }
                 item { Toggle("Even out volume", "Songs play at a similar loudness", normalize) { v -> normalize = v; c.playback.normalize = v; scope.launch { c.settings.setNormalize(v) } } }
                 item { Toggle("Autoplay similar songs", "Keep playing when the queue ends", autoplay) { v -> autoplay = v; c.playback.autoplay = v; scope.launch { c.settings.setAutoplay(v) } } }
             }
@@ -180,7 +197,21 @@ fun SettingsScreen(
                 item { Row("Text size", "${(look.lyricsScale * 100).toInt()}%") {
                     choose("Lyrics text size", listOf(0.8f, 1f, 1.2f, 1.4f, 1.6f), { "${(it * 100).toInt()}%" }, look.lyricsScale) { v -> c.appearance.update { it.copy(lyricsScale = v) } }
                 } }
-                item { Note("Synced lyrics come from LRCLIB. Tap a line to jump there; Full screen follows the song.") }
+                item { Note("Synced lyrics come from LRCLIB; when it has none, Sona shows YouTube Music's own lyrics (not synced). Tap a line to jump there; Full screen follows the song.") }
+            }
+            Page.Connections -> {
+                heading("Scrobbling")
+                item { Row("ListenBrainz", lbUser?.let { "Connected as $it · tap to change" } ?: "Paste your user token (listenbrainz.org > Settings)") {
+                    onPrompt("ListenBrainz user token", "") { token ->
+                        scope.launch {
+                            val user = try { c.listenBrainz.validate(token) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { onToast("Couldn't reach ListenBrainz. Check your connection."); return@launch }
+                            if (user == null) onToast("That token isn't valid. Copy it again from listenbrainz.org > Settings.")
+                            else { c.settings.setListenBrainzToken(token.trim()); c.settings.setListenBrainzUser(user); lbUser = user; onToast("Scrobbling to ListenBrainz as $user") }
+                        }
+                    }
+                } }
+                if (lbUser != null) item { Row("Disconnect ListenBrainz", null) { scope.launch { c.settings.setListenBrainzToken(null); c.settings.setListenBrainzUser(null); lbUser = null; onToast("ListenBrainz disconnected") } } }
+                item { Note("A song counts when you finish it or play at least half (up to 4 minutes). The token stays on this device.") }
             }
             Page.Storage -> {
                 heading("Downloads")
