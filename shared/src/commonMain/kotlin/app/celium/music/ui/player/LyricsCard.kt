@@ -31,6 +31,7 @@ import app.celium.music.sources.lyrics.Lyrics
 import app.celium.music.sources.lyrics.LyricsRepository
 import app.celium.music.sources.ytmusic.MusicItem
 import app.celium.music.ui.components.ActionButton
+import app.celium.music.ui.theme.CeliumColors
 import app.celium.music.ui.theme.CeliumType
 import app.celium.music.ui.theme.Radius
 import app.celium.music.ui.theme.Space
@@ -45,17 +46,17 @@ fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, o
     }
     val shape = RoundedCornerShape(Radius.xl)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.12f)).border(1.dp, Color.White.copy(alpha = 0.2f), shape).padding(Space.l),
+        Modifier.fillMaxWidth().clip(shape).background(CeliumColors.TextPrimary.copy(alpha = 0.12f)).border(1.dp, CeliumColors.TextPrimary.copy(alpha = 0.2f), shape).padding(Space.l),
         verticalArrangement = Arrangement.spacedBy(Space.s),
     ) {
-        BasicText("Lyrics", Modifier.semantics { heading() }, style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.75f)))
+        BasicText("Lyrics", Modifier.semantics { heading() }, style = CeliumType.Caption.copy(color = CeliumColors.TextPrimary.copy(alpha = 0.75f)))
         when (val l = lyrics) {
-            null -> BasicText("Finding lyrics…", style = CeliumType.Body.copy(color = Color.White.copy(alpha = 0.7f)))
-            Lyrics.NotFound -> BasicText("No lyrics for this song.", style = CeliumType.Body.copy(color = Color.White.copy(alpha = 0.7f)))
-            Lyrics.Instrumental -> BasicText("Instrumental", style = CeliumType.Body.copy(color = Color.White.copy(alpha = 0.7f)))
+            null -> BasicText("Finding lyrics…", style = CeliumType.Body.copy(color = CeliumColors.TextPrimary.copy(alpha = 0.7f)))
+            Lyrics.NotFound -> BasicText("No lyrics for this song.", style = CeliumType.Body.copy(color = CeliumColors.TextPrimary.copy(alpha = 0.7f)))
+            Lyrics.Instrumental -> BasicText("Instrumental", style = CeliumType.Body.copy(color = CeliumColors.TextPrimary.copy(alpha = 0.7f)))
             is Lyrics.Plain -> {
                 val lines = l.text.lines()
-                BasicText((if (expanded) lines else lines.take(10)).joinToString("\n"), style = CeliumType.Body.copy(color = Color.White, fontSize = 15.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale, lineHeight = 24.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale))
+                BasicText((if (expanded) lines else lines.take(10)).joinToString("\n"), style = CeliumType.Body.copy(color = CeliumColors.TextPrimary, fontSize = 15.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale, lineHeight = 24.sp * app.celium.music.ui.theme.LocalAppearance.current.lyricsScale))
                 if (lines.size > 10) ActionButton(if (expanded) "Show less" else "Show all") { expanded = !expanded }
             }
             is Lyrics.Synced -> {
@@ -66,7 +67,7 @@ fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, o
                     val line = l.lines[i]
                     val on = i == current
                     val scale by animateFloatAsState(if (on) 1f else 0.94f)
-                    val color by animateColorAsState(if (on) Color.White else Color.White.copy(alpha = if (i < current) 0.4f else 0.55f))
+                    val color by animateColorAsState(if (on) CeliumColors.TextPrimary else CeliumColors.TextPrimary.copy(alpha = if (i < current) 0.4f else 0.55f))
                     BasicText(
                         line.text.ifBlank { "♪" },
                         Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
@@ -78,7 +79,7 @@ fun LyricsCard(repo: LyricsRepository, song: MusicItem.Song, positionMs: Long, o
                     onFullScreen?.let { ActionButton("Full screen", icon = app.celium.music.ui.components.Icon.Lyrics, onClick = it) }
                     ActionButton(if (expanded) "Follow along" else "All lines") { expanded = !expanded }
                 }
-                BasicText("Lyrics from ${l.source}", style = CeliumType.Caption.copy(color = Color.White.copy(alpha = 0.55f)))
+                BasicText("Lyrics from ${l.source}", style = CeliumType.Caption.copy(color = CeliumColors.TextPrimary.copy(alpha = 0.55f)))
             }
         }
     }

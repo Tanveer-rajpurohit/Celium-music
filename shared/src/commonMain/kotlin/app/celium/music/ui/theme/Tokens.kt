@@ -58,10 +58,10 @@ val DarkPalette = Palette(
     outline = Color(0xFF2E2E33),
 )
 
-/** Light variant of the same system (off-white, ink text, lime accent). */
+/** Default look: clean white with the sea-glass accent. */
 val LightPalette = Palette(
-    background = Color(0xFFF2F2F0), surface = Color(0xFFFFFFFF), surfaceRaised = Color(0xFFFFFFFF),
-    textPrimary = Color(0xFF111113), textSecondary = Color(0xFF6E6E76), accent = Color(0xFFC6E33E), onAccent = Color(0xFF111113),
+    background = Color(0xFFF7F8F7), surface = Color(0xFFFFFFFF), surfaceRaised = Color(0xFFFFFFFF),
+    textPrimary = Color(0xFF111413), textSecondary = Color(0xFF6B7270), accent = Color(0xFF4E9C86), onAccent = Color.White,
     success = Color(0xFF2E9E57), warning = Color(0xFF9A6B00), error = Color(0xFFD13A3A),
     placeholder = Color(0xFFE2E2DF), scrim = Color(0x80202226), glassTint = Color(0xB3FFFFFF), isDark = false,
     outline = Color(0xFFD9D9D5),
@@ -94,8 +94,8 @@ enum class FontChoice(val label: String) { Grotesk("Space Grotesk"), Inter("Inte
 /** Everything the user can customise about the look (Settings > Appearance). */
 @Immutable
 data class Appearance(
-    val theme: ThemeMode = ThemeMode.Dark,
-    val accent: AccentChoice = AccentChoice.Lime,
+    val theme: ThemeMode = ThemeMode.Light,
+    val accent: AccentChoice = AccentChoice.Teal,
     /** Accent follows the playing song's album art. */
     val dynamicAccent: Boolean = false,
     val glass: GlassLevel = GlassLevel.Full,

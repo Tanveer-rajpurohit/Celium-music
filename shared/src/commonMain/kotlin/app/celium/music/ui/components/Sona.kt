@@ -95,7 +95,7 @@ fun Modifier.grain(): Modifier {
 @Composable
 fun Modifier.sonaBackground(): Modifier {
     val bg = CeliumColors.Background
-    val glow = if (app.celium.music.ui.theme.LocalPalette.current.isDark) Color(0xFF3A5A78).copy(alpha = 0.28f) else Color(0xFFDDE8C0).copy(alpha = 0.6f)
+    val glow = if (app.celium.music.ui.theme.LocalPalette.current.isDark) Color(0xFF3A5A78).copy(alpha = 0.28f) else Color(0xFFCFE8DF).copy(alpha = 0.55f)
     val grain = LocalAppearance.current.grain
     val brush = remember { ShaderBrush(ImageShader(grainTile, TileMode.Repeated, TileMode.Repeated)) }
     // Grain goes under the content (drawBehind), never over text and buttons.
