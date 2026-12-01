@@ -111,7 +111,7 @@ fun App(container: AppContainer, files: app.celium.music.data.FilePorter? = null
     CeliumTheme(appearance = look, artAccent = art?.let { app.celium.music.ui.components.glowFor(it.primary).mid }) { AppContent(container, files) }
 }
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) // BackHandler
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.animation.ExperimentalSharedTransitionApi::class) // BackHandler, bar morph
 @Composable
 private fun AppContent(container: AppContainer, files: app.celium.music.data.FilePorter?) {
     setSingletonImageLoaderFactory { ctx ->
@@ -422,38 +422,48 @@ private fun AppContent(container: AppContainer, files: app.celium.music.data.Fil
                 tabsVisible = true
                 if (t == tab) { stacks.getValue(t).let { st -> while (st.size > 1) st.removeLast() }; scrollToTop++ } else tab = t
             }
-            androidx.compose.animation.AnimatedContent(
-                targetState = merged,
-                transitionSpec = {
-                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.scaleIn(initialScale = 0.94f))
-                        .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)))
-                },
-            ) { isMerged ->
-                val np = nowPlaying
-                if (isMerged && np != null) {
-                    androidx.compose.foundation.layout.Row(
-                        Modifier.padding(horizontal = Space.s, vertical = Space.s),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        app.celium.music.ui.components.CompactTab(tab, onExpand = { tabsVisible = true })
-                        NowPlayingBar(
-                            np, npLiked, modifier = Modifier.weight(1f), compact = true,
+            // Shared-element morph: the active tab's lime dot flies into the folded circle and the
+            // mini player stretches between its two places (springs; plain fade with Reduce motion).
+            val still = app.celium.music.ui.theme.LocalVisualPrefs.current.reduceMotion
+            androidx.compose.animation.SharedTransitionLayout {
+                val shared = this
+                androidx.compose.animation.AnimatedContent(
+                    targetState = merged,
+                    transitionSpec = {
+                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (still) 150 else 260, delayMillis = if (still) 0 else 60))
+                            .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+                            .using(androidx.compose.animation.SizeTransform(clip = false))
+                    },
+                ) { isMerged ->
+                    val springy = androidx.compose.animation.BoundsTransform { _, _ -> androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 360f) }
+                    val dot = if (still) Modifier else with(shared) { Modifier.sharedElement(rememberSharedContentState("tab-dot"), this@AnimatedContent, boundsTransform = springy) }
+                    val mini = if (still) Modifier else with(shared) { Modifier.sharedBounds(rememberSharedContentState("mini-player"), this@AnimatedContent, boundsTransform = springy, resizeMode = androidx.compose.animation.SharedTransitionScope.ResizeMode.RemeasureToBounds) }
+                    val np = nowPlaying
+                    if (isMerged && np != null) {
+                        androidx.compose.foundation.layout.Row(
+                            Modifier.padding(horizontal = Space.s, vertical = Space.s),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            app.celium.music.ui.components.CompactTab(tab, onExpand = { tabsVisible = true }, dot = dot)
+                            NowPlayingBar(
+                                np, npLiked, modifier = mini.weight(1f), compact = true,
+                                onOpen = { stack.add(Route.Player) },
+                                onToggleLike = { uiScope.launch { library.setLiked(np.song, !npLiked) } },
+                                onTogglePause = container.playback::togglePause,
+                                onNext = container.playback::next,
+                            )
+                        }
+                    } else Column {
+                        if (np != null) NowPlayingBar(
+                            np, npLiked, modifier = mini,
                             onOpen = { stack.add(Route.Player) },
                             onToggleLike = { uiScope.launch { library.setLiked(np.song, !npLiked) } },
                             onTogglePause = container.playback::togglePause,
                             onNext = container.playback::next,
                         )
+                        TabBar(tab, onSelect = selectTab, activeDot = dot)
                     }
-                } else Column {
-                    if (np != null) NowPlayingBar(
-                        np, npLiked,
-                        onOpen = { stack.add(Route.Player) },
-                        onToggleLike = { uiScope.launch { library.setLiked(np.song, !npLiked) } },
-                        onTogglePause = container.playback::togglePause,
-                        onNext = container.playback::next,
-                    )
-                    TabBar(tab, onSelect = selectTab)
                 }
             }
         } }

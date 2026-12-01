@@ -37,7 +37,7 @@ import app.celium.music.ui.theme.Space
  * circle and its name; the others are glass circles. Glass refracts the content behind it.
  */
 @Composable
-fun TabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+fun TabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier, activeDot: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().padding(vertical = Space.s),
         horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
@@ -54,7 +54,7 @@ fun TabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier)
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(if (on) CeliumColors.Accent else androidx.compose.ui.graphics.Color.Transparent),
+                    (if (on) activeDot else Modifier).size(48.dp).clip(CircleShape).background(if (on) CeliumColors.Accent else androidx.compose.ui.graphics.Color.Transparent),
                     contentAlignment = Alignment.Center,
                 ) { LineIcon(icon, size = 22.dp, color = if (on) CeliumColors.OnAccent else CeliumColors.TextPrimary) }
                 AnimatedVisibility(on, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
@@ -67,14 +67,14 @@ fun TabBar(current: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier)
 
 /** The tab bar folded into one glass circle showing the current tab (bar merged with the mini player). */
 @Composable
-fun CompactTab(current: Tab, onExpand: () -> Unit, modifier: Modifier = Modifier) {
+fun CompactTab(current: Tab, onExpand: () -> Unit, modifier: Modifier = Modifier, dot: Modifier = Modifier) {
     val icon = when (current) { Tab.Home -> Icon.Home; Tab.Search -> Icon.Search; Tab.Library -> Icon.Library }
     Box(
         modifier.size(56.dp).glass(CircleShape).glassCard(CircleShape).clickable(role = Role.Button, onClick = onExpand)
             .semantics { contentDescription = "${current.label}. Show tabs" }.padding(5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(46.dp).clip(CircleShape).background(CeliumColors.Accent), contentAlignment = Alignment.Center) {
+        Box(dot.size(46.dp).clip(CircleShape).background(CeliumColors.Accent), contentAlignment = Alignment.Center) {
             LineIcon(icon, size = 20.dp, color = CeliumColors.OnAccent)
         }
     }
