@@ -45,6 +45,11 @@ fun main() {
         deviceRegion = java.util.Locale.getDefault().country.ifBlank { "US" },
         debugNetworkLog = if (debugNetwork) { e -> println("[net] ${e.lane} ${e.method} ${e.url} headers=${e.headerNames}") } else null,
     )
+    // Phones on the same Wi-Fi can pair, sync and hand off playback (Settings > Connections).
+    val sync = SyncServer(container)
+    try { sync.start(); container.syncHost = sync } catch (e: java.net.BindException) {
+        System.err.println("Wi-Fi sync is off: port ${app.celium.music.sync.SyncProtocol.HTTP_PORT} is in use.")
+    }
     container.onAppStart { e -> System.err.println("Guest session setup failed: ${e.message}") }
 
     application {

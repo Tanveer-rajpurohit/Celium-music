@@ -132,6 +132,8 @@ private fun AppContent(container: AppContainer, files: app.celium.music.data.Fil
     var prompt by remember { mutableStateOf<Prompt?>(null) }
     var menu by remember { mutableStateOf<Menu?>(null) }
     val likedSongs by library.liked.collectAsState(emptyList())
+    var pairedPcName by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(stack.size, tab) { pairedPcName = container.syncClient.paired()?.name }
     val downloadedIds by container.downloads.ids.collectAsState(emptySet())
     val downloadedSongs by container.downloads.downloads.collectAsState(emptyList())
     val downloadingNow by container.downloads.active.collectAsState()
@@ -379,7 +381,33 @@ private fun AppContent(container: AppContainer, files: app.celium.music.data.Fil
                 onDownloadAll = downloadAll,
             )
             Route.Player -> PlayerScreen(container.playback, library, onClose = { stack.removeLast() }, onOpenQueue = { stack.add(Route.Queue) },
-                onAddToPlaylist = addToPlaylist, onMore = { menu = Menu.Song(it) },
+                onAddToPlaylist = addToPlaylist,
+                onMore = { song ->
+                    // Handoff between this phone and the paired PC (Wi-Fi sync).
+                    val handoff = if (container.syncHost != null || pairedPcName == null) emptyList() else listOf(
+                        app.celium.music.ui.components.SheetAction(app.celium.music.ui.components.Icon.Send, "Continue on $pairedPcName") {
+                            uiScope.launch {
+                                val q = container.playback.queue
+                                try {
+                                    container.syncClient.sendHandoff(app.celium.music.sync.Handoff(q.entries.map { it.song }, q.index.coerceAtLeast(0), container.audioPlayer.state.value.positionMs))
+                                    // The PC takes over: pause here if this phone was playing.
+                                    if (container.audioPlayer.state.value.status == app.celium.music.player.PlaybackStatus.Playing) container.playback.togglePause()
+                                    showToast("Playing on $pairedPcName")
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { showToast("Couldn't reach $pairedPcName. Is Sona open there?") }
+                            }
+                        },
+                        app.celium.music.ui.components.SheetAction(app.celium.music.ui.components.Icon.Down, "Bring from $pairedPcName") {
+                            uiScope.launch {
+                                try {
+                                    val h = container.syncClient.fetchHandoff()
+                                    if (h == null) showToast("Nothing is playing on $pairedPcName")
+                                    else { container.playback.playAll(h.songs, h.index); kotlinx.coroutines.delay(2_500); container.playback.seekTo(h.positionMs) }
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { showToast("Couldn't reach $pairedPcName. Is Sona open there?") }
+                            }
+                        },
+                    )
+                    menu = Menu.Song(song, extra = handoff)
+                },
                 onOpenArtist = { song -> song.artists.firstOrNull { it.id != null }?.let { a -> stack.add(Route.Browse(BrowseRef(a.id!!), a.name)) } },
                 lyrics = { song, pos -> app.celium.music.ui.player.LyricsCard(container.lyrics, song, pos, container.playback::seekTo, onFullScreen = { stack.add(Route.Lyrics) }) })
             Route.Lyrics -> app.celium.music.ui.player.LyricsScreen(container.lyrics, container.playback, onClose = { stack.removeLast() })

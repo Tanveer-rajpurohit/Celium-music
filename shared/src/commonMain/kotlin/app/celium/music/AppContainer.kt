@@ -129,6 +129,12 @@ class AppContainer(
     /** Optional ListenBrainz scrobbling with the user's own token. */
     val listenBrainz by lazy { app.celium.music.data.ListenBrainz(imageHttp) { settings.listenBrainzToken() } }
 
+    /** Set on desktop: this PC accepts phones over Wi-Fi (pairing code, sync, handoff). */
+    var syncHost: app.celium.music.sync.SyncHost? = null
+
+    /** Phone side of Wi-Fi sync with a paired PC. */
+    val syncClient by lazy { app.celium.music.sync.SyncClient(imageHttp, settings, backup, "Sona phone") }
+
     /** Backup / restore of library and settings to a JSON file. */
     val backup by lazy { app.celium.music.data.BackupManager(library, settings) { Clock.System.now().toEpochMilliseconds() } }
 
@@ -254,7 +260,18 @@ class AppContainer(
     }
 
     /** The app came back to the foreground: refresh Home if it's a few minutes old. */
-    fun onResume() = homeFeed.refreshIfStale()
+    fun onResume() { homeFeed.refreshIfStale(); syncQuietly() }
+
+    /** Phone: when paired with a PC, merge libraries in the background (no message if the PC is away). */
+    fun syncQuietly() {
+        if (syncHost != null) return
+        scope.launch {
+            if (syncClient.paired() == null) return@launch
+            try { kotlinx.coroutines.withTimeout(8_000) { syncClient.syncNow() } }
+            catch (e: kotlinx.coroutines.CancellationException) { if (e is kotlinx.coroutines.TimeoutCancellationException) Unit else throw e }
+            catch (e: Exception) { Unit } // PC not on this Wi-Fi right now: try again next time the app opens
+        }
+    }
 
     /** Work started once at launch, in the background so the first frame isn't delayed. */
     fun onAppStart(onError: (Throwable) -> Unit) {
@@ -266,6 +283,7 @@ class AppContainer(
             applyRegion()
             appearance.load()
             homeFeed.startAutoRefresh()
+            syncQuietly()
             playback.autoplay = settings.autoplay()
             playback.findAudioVersion = { song -> audioTrackFor(song) }
             playback.rankAutoplay = { _, candidates -> app.celium.music.recommend.FeedRanker.rankRadio(candidates, profile()) }

@@ -101,6 +101,8 @@ fun SettingsScreen(
     var fade by remember { mutableStateOf(0L) }
     var favs by remember { mutableStateOf<List<String>>(emptyList()) }
     var lbUser by remember { mutableStateOf<String?>(null) }
+    var pairedPc by remember { mutableStateOf<String?>(null) }
+    var searching by remember { mutableStateOf(false) }
     var showLicense by remember { mutableStateOf(false) }
     val downloadBytes by c.downloads.totalBytes.collectAsState(0L)
     LaunchedEffect(Unit) {
@@ -112,6 +114,7 @@ fun SettingsScreen(
         eq = c.settings.equalizer(); bass = c.settings.bassBoost(); fade = c.settings.fadeMs()
         favs = c.settings.favouriteArtists()
         lbUser = c.settings.listenBrainzUser()
+        pairedPc = c.syncClient.paired()?.name
     }
     BackHandler(enabled = page != null) { page = null }
 
@@ -128,7 +131,10 @@ fun SettingsScreen(
                     Page.Music to "${langs.mapNotNull(Languages::byCode).joinToString { it.label }}${if (favs.isNotEmpty()) " · ${favs.size} artists" else ""}",
                     Page.Playback to "${wifi.label.substringBefore(" (")} on Wi-Fi · ${if (speed == 1f) "Normal speed" else "${speed}x"}",
                     Page.Lyrics to "Text size ${(look.lyricsScale * 100).toInt()}% · LRCLIB, YouTube Music",
-                    Page.Connections to (lbUser?.let { "ListenBrainz: $it" } ?: "ListenBrainz scrobbling"),
+                    Page.Connections to listOfNotNull(
+                        c.syncHost?.let { "Phones pair with code ${it.code}" } ?: (pairedPc?.let { "Synced with $it" } ?: "Phone & PC sync"),
+                        lbUser?.let { "ListenBrainz: $it" },
+                    ).joinToString(" · "),
                     Page.Storage to "Backup & restore · downloads use ${formatBytes(downloadBytes)}",
                     Page.About to "$APP_NAME ${c.appVersion}",
                 )
@@ -202,6 +208,50 @@ fun SettingsScreen(
                 item { Note("Synced lyrics come from LRCLIB; when it has none, Sona shows YouTube Music's own lyrics (not synced). Tap a line to jump there; Full screen follows the song.") }
             }
             Page.Connections -> {
+                heading("Phone & PC")
+                val host = c.syncHost
+                if (host != null) {
+                    item { Row("This PC", host.name) {} }
+                    item { Row("Pairing code", host.code) {} }
+                    item { Row("Paired phones", if (host.pairedCount == 0) "None yet" else "${host.pairedCount}") {} }
+                    item { Note("On your phone: Settings > Connections > Connect to PC, with both on the same Wi-Fi. Likes, playlists and history then sync, and you can hand songs over.") }
+                } else if (pairedPc != null) {
+                    item { Row("Connected to ${pairedPc}", "Likes, playlists and history sync over Wi-Fi") {} }
+                    item { Row("Sync now", "Same Wi-Fi as the PC, with Sona open there") {
+                        scope.launch {
+                            try { val r = c.syncClient.syncNow(); onToast("Synced. From the PC: ${r.liked} likes, ${r.playlists} playlists, ${r.plays} plays.") }
+                            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                            catch (e: IllegalStateException) { onToast(e.message ?: "Couldn't sync.") }
+                            catch (e: Exception) { onToast("Couldn't reach the PC. Is Sona open there and on the same Wi-Fi?") }
+                        }
+                    } }
+                    item { Row("Disconnect PC", null) { scope.launch { c.syncClient.unpair(); pairedPc = null; onToast("Disconnected from the PC") } } }
+                } else {
+                    item { Row(if (searching) "Looking for PCs…" else "Connect to PC", "Open Sona on your PC, same Wi-Fi") {
+                        if (searching) return@Row
+                        searching = true
+                        scope.launch {
+                            val found = try { app.celium.music.sync.discoverPcs() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+                            searching = false
+                            if (found.isEmpty()) { onToast("No PC found. Open Sona on the PC and check both are on the same Wi-Fi."); return@launch }
+                            onMenu("Choose your PC", found.map { pc ->
+                                SheetAction(Icon.Radio, "${pc.name} · ${pc.host}") {
+                                    onPrompt("Code shown on ${pc.name} (Settings > Connections)", "") { code ->
+                                        scope.launch {
+                                            try {
+                                                val p = c.syncClient.pair(pc, code); pairedPc = p.name
+                                                val r = c.syncClient.syncNow()
+                                                onToast("Paired with ${p.name}. From the PC: ${r.liked} likes, ${r.playlists} playlists.")
+                                            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                            catch (e: IllegalStateException) { onToast(e.message ?: "Couldn't pair.") }
+                                            catch (e: Exception) { onToast("Couldn't reach ${pc.name}. Check the Wi-Fi and try again.") }
+                                        }
+                                    }
+                                }
+                            })
+                        }
+                    } }
+                }
                 heading("Scrobbling")
                 item { Row("ListenBrainz", lbUser?.let { "Connected as $it · tap to change" } ?: "Paste your user token (listenbrainz.org > Settings)") {
                     onPrompt("ListenBrainz user token", "") { token ->

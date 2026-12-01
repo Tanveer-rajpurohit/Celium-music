@@ -3,8 +3,15 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Current build: **0.11.0** (versionCode 12), app name **Sona**. Test steps were given in chat.
+- Current build: **0.12.0** (versionCode 13), app name **Sona**. Test steps were given in chat.
 - Feature counts: see `features.json` (partial = verified on desktop/unit tests, phone pending).
+
+---
+
+## 2026-12-01: Session 3 (continued: APK 0.12.0)
+**Done:** app icon from the pixel planet (Android adaptive + desktop); genre tiles use a real cover from each genre; cover pulse off by default; format line removed; Daily Mixes from taste clusters, Discover Weekly, Release Radar, More like, time-of-day, Forgotten favourites (TasteMixesTest); official audio track for music videos (F024); JSON backup/restore with merge or replace, no tokens (BackupTest); shared-element morph for the merged bar; Wi-Fi phone↔PC sync: UDP discovery, 6-digit pairing, two-way library merge, handoff both ways (SyncServerTest end to end on localhost).
+
+**Declined:** JioSaavn streaming (needs breaking their link encryption; also not lossless). Last.fm dropped by the user.
 
 ---
 

@@ -16,6 +16,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.vlcj)
+    implementation(libs.ktor.server.cio)
+    implementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.kotlin.test)
 }
 
 // Pass -Pcelium.debugNetwork=true or -Pcelium.dataDir=/path to ./gradlew :apps:desktop:run.

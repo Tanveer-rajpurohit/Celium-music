@@ -35,10 +35,10 @@ data class RestoreResult(val liked: Int, val playlists: Int, val plays: Int)
 
 /** Export / import of likes, playlists, history and settings (no account, no cloud). */
 class BackupManager(private val library: LibraryRepository, private val settings: SettingsStore, private val now: () -> Long) {
-    suspend fun export(): String {
+    suspend fun export(includeSettings: Boolean = true): String {
         val playlists = library.playlists.first().map { BackupPlaylist(it.title, library.tracks(it.id).first()) }
         val history = library.playsSince(0).map { BackupPlay(it.song, it.startedAt, it.msPlayed, it.completed) }
-        val values = SETTING_KEYS.mapNotNull { k -> settings.get(k)?.let { k to it } }.toMap()
+        val values = if (!includeSettings) emptyMap() else SETTING_KEYS.mapNotNull { k -> settings.get(k)?.let { k to it } }.toMap()
         return JSON.encodeToString(BackupFile.serializer(), BackupFile(createdAt = now(), liked = library.liked.first(), playlists = playlists, history = history, settings = values))
     }
 
@@ -46,7 +46,7 @@ class BackupManager(private val library: LibraryRepository, private val settings
      * Restores a backup. [replace] = wipe likes, playlists and history first; otherwise merge
      * (likes added, playlists with the same name skipped, plays already present skipped).
      */
-    suspend fun import(text: String, replace: Boolean): RestoreResult {
+    suspend fun import(text: String, replace: Boolean, includeSettings: Boolean = true): RestoreResult {
         val file = try { JSON.decodeFromString(BackupFile.serializer(), text) } catch (e: kotlinx.serialization.SerializationException) {
             throw IllegalArgumentException("That file isn't a Sona backup.")
         } catch (e: IllegalArgumentException) {
@@ -72,7 +72,7 @@ class BackupManager(private val library: LibraryRepository, private val settings
         val have = library.playsSince(0).map { it.song.videoId to it.startedAt }.toSet()
         val plays = file.history.filter { (it.song.videoId to it.startedAt) !in have }
         plays.forEach { library.recordPlay(it.song, it.startedAt, it.msPlayed, it.completed, "import") }
-        file.settings.filterKeys { it in SETTING_KEYS }.forEach { (k, v) -> settings.put(k, v) }
+        if (includeSettings) file.settings.filterKeys { it in SETTING_KEYS }.forEach { (k, v) -> settings.put(k, v) }
         return RestoreResult(newLikes.size, addedPlaylists, plays.size)
     }
 
