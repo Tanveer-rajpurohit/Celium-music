@@ -3,13 +3,13 @@
 Newest session first. Each entry: what changed, what's verified, what's next, blockers.
 
 ## Status
-- Current build: **0.12.0** (versionCode 13), app name **Sona**. Test steps were given in chat.
+- Current build: **0.13.0** (versionCode 14), app name **Sona**. Test steps were given in chat.
 - Feature counts: see `features.json` (partial = verified on desktop/unit tests, phone pending).
 
 ---
 
 ## 2026-12-01: Session 3 (continued: account sync, fast start, light theme)
-**Done:** light theme + sea-glass accent as the default, light app icon; Home in ~2 s (was 6 s: parallel artist fetches, OkHttp 16 per host, early publish, start at launch; HomeFeedTest); YouTube Music sign-in (Android login page, cookie in Keystore-encrypted storage, account lane with SAPISIDHASH, never `player`) syncing liked songs, library playlists and personal home shelves, likes sent back, 429 backoff, sign-out wipes only account data; Spotify connect (PKCE, own client ID, Android redirect `sona://spotify-callback`, desktop loopback `127.0.0.1:43821`) importing owned playlists (Feb 2026 `/items` API) and liked songs with cached YouTube matches, top artists into favourites, 6-hourly auto sync; schema v6 (sources + match cache, migration checked on a v5 database). Tests: AccountClientTest, SpotifyAccountTest, AccountSyncTest (sign in, sync, like back, sign out, against mocked servers).
+**Done:** light theme + sea-glass accent as the default, light app icon; Home in ~2 s (was 6 s: parallel artist fetches, OkHttp 16 per host, early publish, start at launch; HomeFeedTest); YouTube Music sign-in (Android login page, cookie in Keystore-encrypted storage, account lane with SAPISIDHASH, never `player`) syncing liked songs, library playlists and personal home shelves, likes sent back, 429 backoff, sign-out wipes only account data; Spotify connect (PKCE, own client ID, Android redirect `sona://spotify-callback`, desktop loopback `127.0.0.1:43821`) importing owned playlists (Feb 2026 `/items` API) and liked songs with cached YouTube matches, top artists into favourites, 6-hourly auto sync; schema v6 (sources + match cache, migration checked on a v5 database). Tests: AccountClientTest, SpotifyAccountTest, AccountSyncTest (sign in, sync, like back, sign out, against mocked servers). Widget redrawn to match the theme (light card with cover glow / blurred cover in dark, accent play button, progress strip, like, compact 4x1 and large 4x2+); checked only as a mock-up, no emulator here.
 
 **Not verified here:** real Google login and Spotify (accounts.google.com, spotify.com blocked from the cloud box); needs the phone and the user's Spotify client ID. Desktop YouTube: no login page; library arrives via Phone & PC sync. Desktop secrets are an encrypted file, not the OS keychain (F067 partial).
 
